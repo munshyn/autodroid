@@ -67,6 +67,8 @@ class UiPolishTest {
                 R.string.group_car to listOf("audioWhileMoving", "background", "navOverlay", "home", "resumeOnReconnect", "textZoom"),
                 // Downloads: Baixar só no Wi-Fi (spec phone-download)
                 R.string.group_downloads to listOf("wifiOnly"),
+                R.string.group_map to listOf("mapLook", "mapSide", "mapSize", "mapTraffic"),
+                R.string.youtube_music to listOf("lyricsLrclib"),
             ),
             PHONE_GROUPS,
         )
@@ -82,6 +84,8 @@ class UiPolishTest {
             "textZoom" to R.drawable.ic_format_size, "navOverlay" to R.drawable.ic_navigation,
             "resumeOnReconnect" to R.drawable.ic_history, "autoplay" to R.drawable.ic_skip_next,
             "wifiOnly" to R.drawable.ic_download,
+            "mapLook" to R.drawable.ic_map, "mapSide" to R.drawable.ic_picture_in_picture_alt, "mapSize" to R.drawable.ic_aspect_ratio,
+            "mapTraffic" to R.drawable.ic_navigation, "lyricsLrclib" to R.drawable.ic_lyrics,
         )
         PHONE_GROUPS.flatMap { it.second }.forEach { key -> assertEquals(key, expected[key], SETTING_ICONS[key]) }
         assertEquals(expected.keys, PHONE_GROUPS.flatMap { it.second }.toSet())
@@ -100,6 +104,8 @@ class UiPolishTest {
             "resumeOnReconnect" to R.string.summary_resume_on_reconnect, // Ao ligar o carro de novo, volta no vídeo de onde parou...
             "autoplay" to R.string.summary_autoplay, // Toca o próximo vídeo sugerido pelo YouTube quando um vídeo termina
             "wifiOnly" to R.string.summary_wifi_only, // Os downloads esperam uma rede Wi-Fi
+            "mapTraffic" to R.string.map_traffic_summary,
+            "lyricsLrclib" to R.string.lyrics_lrclib_summary,
         )
         assertEquals(expected.keys, FLAGS.map { it.key }.toSet())
         FLAGS.forEach { f -> assertEquals(f.key, expected[f.key], SWITCH_SUMMARIES[f.key]) }
@@ -118,6 +124,9 @@ class UiPolishTest {
                     "https://m.youtube.com/feed/playlists",
                 )),
                 "textZoom" to ("130" to listOf("100", "115", "130", "150")),
+                "mapLook" to ("dark" to listOf("dark", "light", "satellite")),
+                "mapSide" to ("left" to listOf("left", "right")),
+                "mapSize" to ("45" to listOf("35", "45", "60")),
             ),
             CHOICES.associate { it.key to (it.default to it.options.keys.toList()) },
         )
@@ -126,6 +135,7 @@ class UiPolishTest {
                 "skipAds" to true, "sponsorBlock" to true, "audioWhileMoving" to false,
                 "fullscreen" to true, "background" to true, "captions" to false, "navOverlay" to true,
                 "resumeOnReconnect" to false, "autoplay" to true, "wifiOnly" to false,
+                "mapTraffic" to true, "lyricsLrclib" to false,
             ),
             FLAGS.associate { it.key to it.default },
         )

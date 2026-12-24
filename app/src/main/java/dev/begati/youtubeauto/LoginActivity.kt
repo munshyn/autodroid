@@ -79,6 +79,7 @@ class LoginActivity : Activity() {
         val barBox = FrameLayout(this) // the remote bar sets its own visibility; this hides it on Google's sign-in
         val retrying = object : OfflineRetry(this, offline) {
             override fun onLoaded(view: WebView) {
+                if (isMusicUrl(view.url)) { view.evaluateJavascript(MUSIC_PHONE_JS, null); return checkSignIn() }
                 view.evaluateJavascript(PHONE_JS, null)
                 view.evaluateJavascript(phoneDownloadJs(getString(R.string.dl_download), getString(R.string.dl_already)), null)
                 checkSignIn()
@@ -100,7 +101,7 @@ class LoginActivity : Activity() {
                     /** Sends [url]'s video to the car; false when it has no video id (the page then follows the link). */
                     @JavascriptInterface
                     fun cast(url: String): Boolean {
-                        val id = videoIdFromUrl(url) ?: return false
+                        val id = videoIdFromUrl(url)?.let { if (isMusicUrl(url)) MUSIC_PREFIX + it else it } ?: return false
                         runOnUiThread {
                             if (!carPlaying()) {
                                 android.widget.Toast.makeText(
@@ -297,6 +298,13 @@ class LoginActivity : Activity() {
         val tint = obtainStyledAttributes(intArrayOf(android.R.attr.colorControlNormal)).run {
             getColorStateList(0).also { recycle() }
         }
+        // The car's map, and YouTube Music or back to YouTube: what is tapped on either plays in the car.
+        menu.add(0, MAP, 0, R.string.map_title)
+            .setIcon(getDrawable(R.drawable.ic_map)!!.mutate().apply { setTintList(tint) })
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        menu.add(0, MUSIC, 0, R.string.youtube_music)
+            .setIcon(getDrawable(R.drawable.ic_headphones)!!.mutate().apply { setTintList(tint) })
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         // Downloads in sight, at the gear's start side (spec phone-download-button); its title is the long-press label.
         menu.add(0, DOWNLOADS, 0, R.string.dl_title)
             .setIcon(getDrawable(R.drawable.ic_download)!!.mutate().apply { setTintList(tint) })
@@ -308,10 +316,18 @@ class LoginActivity : Activity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        val screen = if (item.itemId == DOWNLOADS) DownloadsActivity::class.java else SettingsActivity::class.java
+        if (item.itemId == MUSIC) {
+            web?.let { it.loadUrl(if (isMusicUrl(it.url)) "https://m.youtube.com" else MUSIC_HOME) }
+            return true
+        }
+        val screen = when (item.itemId) {
+            DOWNLOADS -> DownloadsActivity::class.java
+            MAP -> MapRemoteActivity::class.java
+            else -> SettingsActivity::class.java
+        }
         startActivity(Intent(this, screen))
         return true
     }
 
-    private companion object { const val DOWNLOADS = 1 }
+    private companion object { const val DOWNLOADS = 1; const val MAP = 2; const val MUSIC = 3 }
 }

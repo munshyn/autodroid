@@ -166,4 +166,35 @@
     <string name="dl_searching">Searching…</string>
     <string name="dl_search_failed">Could not search. Try again.</string>
     <string name="dl_search_empty">No videos found</string>
+    <string name="youtube_music" translatable="false">YouTube Music</string>
+    <string name="lyrics_finding" translatable="false">Finding lyrics…</string>
+    <string name="lyrics_none" translatable="false">No lyrics for this song</string>
+    <string name="map_no_location" translatable="false">Allow location for Autodroid on the phone, so the map follows the car</string>
+    <string name="group_map" translatable="false">Google Maps beside the video</string>
+    <string name="map_look" translatable="false">Map look</string>
+    <string name="map_dark" translatable="false">Dark</string>
+    <string name="map_light" translatable="false">Light</string>
+    <string name="map_satellite" translatable="false">Satellite</string>
+    <string name="map_side" translatable="false">Map side</string>
+    <string name="map_left" translatable="false">Left</string>
+    <string name="map_right" translatable="false">Right</string>
+    <string name="map_size" translatable="false">Map size</string>
+    <string name="map_small" translatable="false">Small</string>
+    <string name="map_medium" translatable="false">Medium</string>
+    <string name="map_large" translatable="false">Large</string>
+    <string name="map_traffic" translatable="false">Traffic on the map</string>
+    <string name="map_traffic_summary" translatable="false">Colours the roads by how fast they move</string>
+    <string name="map_title" translatable="false">Car map</string>
+    <string name="map_show" translatable="false">Show the map in the car</string>
+    <string name="map_where" translatable="false">Where to?</string>
+    <string name="map_go" translatable="false">Route</string>
+    <string name="map_start" translatable="false">Start</string>
+    <string name="map_stop" translatable="false">Stop</string>
+    <string name="map_center" translatable="false">My location</string>
+    <string name="map_hint" translatable="false">Or in Google Maps: Share a place › Autodroid</string>
+    <string name="map_no_car" translatable="false">The car isn\'t showing Autodroid. A route you send now opens when it does.</string>
+    <string name="map_sent" translatable="false">Route sent to the car</string>
+    <string name="map_saved" translatable="false">Route saved: it opens with Autodroid in the car</string>
+    <string name="lyrics_lrclib" translatable="false">Find missing timings on LRCLIB</string>
+    <string name="lyrics_lrclib_summary" translatable="false">When YouTube Music has no timed lyrics, sends the song and artist name to lrclib.net, a free third-party service</string>
 </resources>

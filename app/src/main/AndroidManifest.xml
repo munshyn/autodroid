@@ -47,6 +47,9 @@
 
         <activity android:name=".SettingsActivity" />
 
+        <!-- Remote for the map on the car screen. -->
+        <activity android:name=".MapRemoteActivity" />
+
         <!-- Offline downloads: see and delete them on the phone. -->
         <activity android:name=".DownloadsActivity" />
 

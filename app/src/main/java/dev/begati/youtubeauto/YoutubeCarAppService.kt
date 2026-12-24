@@ -104,6 +104,7 @@ internal fun webViewBounds(w: Int, h: Int, area: List<Int>?, redesign: Boolean =
 internal fun watchUrl(mediaId: String): String {
     // A download from the media list's Baixados: its local page (spec offline-download).
     mediaId.removePrefix(DL_PREFIX).takeIf { mediaId.startsWith(DL_PREFIX) && isVideoId(it) }?.let { return offlineUrl(it) }
+    mediaId.removePrefix(MUSIC_PREFIX).takeIf { mediaId.startsWith(MUSIC_PREFIX) && isVideoId(it) }?.let { return musicUrl(it) }
     val videoId = mediaId.substringBefore('@')
     val list = mediaId.substringAfter('@', "").takeIf { PLAYLIST_ID.matches(it) }
     return "https://m.youtube.com/watch?v=" + java.net.URLEncoder.encode(videoId, "UTF-8") + (list?.let { "&list=$it" } ?: "")

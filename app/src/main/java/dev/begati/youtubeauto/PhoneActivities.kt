@@ -39,7 +39,15 @@ class ShareActivity : Activity() {
             msg?.let { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() }
             return finish()
         }
-        val id = sharedVideoId(intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString)
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString
+        // A place shared from Google Maps: its route on the car's map.
+        sharedPlace(text)?.let {
+            sendPlace(this, it)
+            android.widget.Toast.makeText(this, if (carPlaying()) R.string.map_sent else R.string.map_saved, android.widget.Toast.LENGTH_LONG).show()
+            return finish()
+        }
+        // A song shared from YouTube Music opens there in the car, with its lyrics.
+        val id = sharedVideoId(text)?.let { if ("music.youtube.com" in text.orEmpty()) MUSIC_PREFIX + it else it }
         val msg = when {
             id == null -> R.string.share_no_video
             carPlaying() -> R.string.video_sent
@@ -106,7 +114,7 @@ class SettingsActivity : Activity() {
     class Prefs : android.preference.PreferenceFragment() {
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
-            preferenceManager.sharedPreferencesName = "settings" // same file prefs() uses
+            preferenceManager.sharedPreferencesName = PREFS_FILE // same file prefs() uses
             val ctx = activity
             val screen = preferenceManager.createPreferenceScreen(ctx)
             preferenceScreen = screen

@@ -176,12 +176,25 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     }
     // Next turn of Waze / Maps (see NavListener and NavCard), top start corner over everything.
     private var nav: NavCard? = null
+    // Google Maps' page on the left half (see MapPane), whether it is on, and whether drags go to it (the last tap's side).
+    private var map: MapPane? = null
+    private var mapOn = prefs(ctx).getBoolean("mapSplit", false)
+    private var mapTouch = false
+    // YouTube Music's song view (see LyricsPanel); hidden by a tap until the strip's button brings it back.
+    private var lyrics: LyricsPanel? = null
+    private var lyricsOn = true
+    private var songKey = ""
+    private var song = "" to ""
+    private var songMs = 0L
+    private var words: Pair<String, List<LyricLine>>? = null // video id and its lyrics from the page
     private val navChanged = { showNav() }
     // Options changed on the phone while the car screen is up: apply them at once. Held here, prefs keep it weakly.
     // Only the keys nothing in the car writes back: quality and speed are also saved by the page itself.
     private val navPref = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             "navOverlay" -> showNav()
+            "mapSplit" -> showMap(prefs(carContext).getBoolean(key, false))
+            "mapSide", "mapSize" -> fitToArea()
             "textZoom" -> webView?.settings?.textZoom = choice(carContext, TEXT_ZOOM).toInt()
             "audioWhileMoving", "locationGrantedAt" -> {
                 listenSpeed()
@@ -199,8 +212,8 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     private val wheelTick = Runnable { wheel.tick() }
     private val wheel: WheelKeys = WheelKeys({ ui.postDelayed(wheelTick, it) }, { ui.removeCallbacks(wheelTick) }) {
         when (it) {
-            Wheel.NEXT -> js(JS_NEXT)
-            Wheel.PREVIOUS -> js(previousJs(hasPrevious))
+            Wheel.NEXT -> next()
+            Wheel.PREVIOUS -> previous()
             Wheel.FORWARD -> js(jsSeekBy(10))
             Wheel.BACK -> js(jsSeekBy(-10))
         }
@@ -218,8 +231,8 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
             }
             override fun onPlay() { js(JS_PLAY) }
             override fun onPause() { js(JS_PAUSE) }
-            override fun onSkipToNext() { js(JS_NEXT) }
-            override fun onSkipToPrevious() { js(previousJs(hasPrevious)) } // same as the side strip's previous
+            override fun onSkipToNext() { next() }
+            override fun onSkipToPrevious() { previous() } // same as the side strip's previous
             override fun onSeekTo(pos: Long) { js(jsSeekTo(pos / 1000.0)) }
             override fun onCustomAction(action: String, extras: Bundle?) {
                 when (action) {
@@ -296,6 +309,85 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     }
 
     private fun js(code: String) { webView?.evaluateJavascript(code, null) }
+
+    private val onMusic get() = isMusicUrl(pageUrl)
+    private fun next() = js(if (onMusic) MUSIC_NEXT else JS_NEXT)
+    private fun previous() = js(if (onMusic) MUSIC_PREVIOUS else previousJs(hasPrevious))
+
+    // Song and position from YouTube Music's page, every 500 ms (MUSIC_JS). An ad has no lyrics: its own page shows.
+    private fun setSong(id: String, title: String, artist: String, art: String, ms: Long, duration: Long, ad: Boolean) {
+        if (!onMusic) return
+        if (!ad) {
+            setTime(id, (ms / 1000).toInt(), (duration / 1000).toInt(), 1f)
+            setMeta(title, artist, art)
+            val key = "$id|${duration / 1000}"
+            if (key != songKey && duration > 0) {
+                songKey = key
+                song = title to artist
+                songMs = duration
+                lyrics?.song(title, artist)
+                words?.takeIf { it.first == id }?.let { showWords(id, it.second) } // they came before the length did
+                thread {
+                    val bmp = runCatching { URL(art).openStream().use(BitmapFactory::decodeStream) }.getOrNull()
+                    carContext.mainExecutor.execute { if (songKey == key) lyrics?.art(bmp) }
+                }
+            }
+            lyrics?.position(ms, playing)
+        }
+        lyrics?.show(lyricsOn && !ad && songKey.isNotEmpty())
+    }
+
+    // YouTube Music's own lyrics (MUSIC_LYRICS). Without times, LRCLIB may have them, if the driver allowed that service.
+    private fun showWords(id: String, own: List<LyricLine>) {
+        words = id to own
+        if (!songKey.startsWith("$id|")) return
+        val key = songKey
+        if (isTimed(own) || !flag(carContext, "lyricsLrclib")) return lyrics?.lyrics(own) ?: Unit
+        val (title, artist) = song
+        thread {
+            val timed = lrclibLyrics(title, artist, (songMs / 1000).toInt())
+            carContext.mainExecutor.execute { if (songKey == key) lyrics?.lyrics(timed.ifEmpty { own }) }
+        }
+    }
+
+    private fun toggleMap() {
+        showMap(!mapOn)
+        prefs(carContext).edit().putBoolean("mapSplit", mapOn).apply()
+        if (mapOn && !hasLocation(carContext)) runCatching {
+            carContext.requestPermissions(listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) { granted, _ ->
+                if (granted.isNotEmpty()) map?.start()
+                else CarToast.makeText(carContext, R.string.map_no_location, CarToast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // From the car's button and, through the saved setting, from the phone (MapRemoteActivity).
+    private fun showMap(on: Boolean) {
+        if (on == mapOn) return
+        mapOn = on
+        mapTouch = on
+        fitToArea()
+    }
+
+    /** The map, for the phone remote; null while it isn't showing. */
+    internal val shownMap get() = map?.takeIf { it.shown }
+
+    /** Opens the route the phone sent (see sendPlace), if this screen is drawing. */
+    fun takePlace() {
+        if (root == null) return
+        showMap(true)
+        val m = map ?: return // too narrow for a map now: kept for when there is room
+        pendingPlace?.let { pendingPlace = null; m.directions(it) }
+    }
+
+    // The map is made on first use, and kept while hidden so its route stays.
+    private fun openMap(frame: FrameLayout): MapPane = map ?: MapPane(frame.context) {
+        screenManager.push(SearchScreen(carContext, "recentPlaces") { map?.directions(it) })
+    }.also {
+        map = it
+        frame.addView(it.view, 0)
+        it.start(pendingPlace?.let { p -> pendingPlace = null; if (p.startsWith("https://")) p else directionsUrl(p) })
+    }
 
     private fun setPlaying(p: Boolean) {
         // On screen: the surface is drawn, no audio cover over it, and no list (settings, search) pushed on top.
@@ -400,7 +492,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
         val offline = isOfflineUrl(pageUrl)
         if (offline && !downloadFile(carContext, id).exists()) return goHome.run()
         // No SponsorBlock lookup for a download: it plays with no network (DL-22).
-        if (flag(carContext, "sponsorBlock") && !offline) sponsors.onTime(id, seconds)
+        if (flag(carContext, "sponsorBlock") && !offline && !onMusic) sponsors.onTime(id, seconds)
         // Readers extrapolate from the last published state, so republish only when that drifts (seek, rate change,
         // stall), not every 500 ms.
         val now = SystemClock.elapsedRealtime()
@@ -475,8 +567,13 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     private fun mapAction(key: String): Action = when (key) {
         // Previous video in YouTube's queue, or the start of this one when there is none (spec prev-next).
         "previous" -> Action.Builder().setIcon(icon(R.drawable.ic_skip_previous))
-            .setOnClickListener { js(previousJs(hasPrevious)) }.build()
-        "next" -> Action.Builder().setIcon(icon(R.drawable.ic_skip_next)).setOnClickListener { js(JS_NEXT) }.build()
+            .setOnClickListener { previous() }.build()
+        "next" -> Action.Builder().setIcon(icon(R.drawable.ic_skip_next)).setOnClickListener { next() }.build()
+        "map" -> Action.Builder().setIcon(icon(R.drawable.ic_map)).setOnClickListener { toggleMap() }.build()
+        "lyrics" -> Action.Builder().setIcon(icon(R.drawable.ic_lyrics)).setOnClickListener {
+            lyricsOn = !(lyrics?.shown ?: false)
+            lyrics?.show(lyricsOn && songKey.isNotEmpty())
+        }.build()
         // The list's videos, as the settings row "Vídeos da playlist" opens them (spec playlist-button).
         "playlist" -> Action.Builder().setIcon(icon(R.drawable.ic_video_library)).setOnClickListener {
             stopEnd() // a list over the video: the countdown would run unseen
@@ -593,7 +690,8 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
                 .add(Action.Builder().setIcon(icon(R.drawable.ic_search)).setOnClickListener {
                     stopEnd()
                     screenManager.push(SearchScreen(carContext) { query ->
-                        pageUrl = searchUrl(query)
+                        pageUrl = if (onMusic) musicSearchUrl(query) else searchUrl(query)
+                        if (onMusic) { lyricsOn = false; lyrics?.show(false) } // the results are under it
                         webView?.loadUrl(pageUrl)
                     })
                 }.build())
@@ -603,7 +701,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
             ActionStrip.Builder().apply {
                 stripWatch = onWatch
                 stripList = playlistRowShown(pageUrl)
-                for (key in mapStrip(onWatch, hasNext, stripList)) add(mapAction(key))
+                for (key in mapStrip(onWatch, hasNext, stripList, onMusic)) add(mapAction(key))
             }.build()
         )
         .build()
@@ -657,7 +755,14 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
                     fun flag(key: String) = flag(carContext, key)
 
                     @JavascriptInterface
-                    fun aspect() = choice(carContext, ASPECT)
+                    fun words(id: String, json: String) = carContext.mainExecutor.execute { showWords(id, pageLyrics(json)) }
+
+                    @JavascriptInterface
+                    fun song(id: String, title: String, artist: String, art: String, ms: Double, duration: Double, ad: Boolean) =
+                        carContext.mainExecutor.execute { setSong(id, title, artist, art, ms.toLong(), duration.toLong(), ad) }
+
+                    @JavascriptInterface
+                    fun aspect() = if (mapOn) "contain" else choice(carContext, ASPECT) // half a screen would crop too much
 
                     @JavascriptInterface
                     fun neighbors(prev: Boolean, next: Boolean) = carContext.mainExecutor.execute { setNeighbors(prev, next) }
@@ -671,7 +776,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
                 }, "yta")
                 webViewClient = object : OfflineRetry(carContext, offline) {
                     override fun onLoaded(view: WebView) {
-                        view.evaluateJavascript(PAGE_JS, null)
+                        view.evaluateJavascript(if (isMusicUrl(view.url)) MUSIC_JS else PAGE_JS, null)
                         fitToArea() // tells the new page where the strips are
                     }
 
@@ -698,6 +803,12 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
 
                     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                         url ?: return
+                        if (isMusicUrl(url) != onMusic) {
+                            songKey = ""
+                            lyricsOn = true
+                            lyrics?.show(false)
+                            invalidate() // the side strip has other buttons
+                        }
                         pageUrl = url
                         // Another video: the last one's previous/next no longer apply until the page reports this one's.
                         if (videoIdFromUrl(url) != neighborsOf) {
@@ -706,7 +817,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
                         }
                         if (playToggleShown(url, playing) != toggleShown || stripStale(url, stripWatch, stripList)) invalidate()
                         // Off a video the whole set comes back; on another one the wait to collapse starts over.
-                        if (videoIdFromUrl(url) == null) expand()
+                        if (!isWatchUrl(url)) expand()
                         armCollapse()
                         dropVideoIfGone()
                     }
@@ -718,7 +829,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
                     override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                         custom = view
                         exitFullscreen = callback
-                        frame.addView(view, 1) // over the page, under the offline screen and the audio cover
+                        frame.addView(view, frame.indexOfChild(webView) + 1) // over the page, under the offline screen and the audio cover
                         fitToArea() // the native fullscreen video also stops at a media card
                     }
 
@@ -744,6 +855,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
             frame.addView(SkipBubble(context, ui).also { skip = it }.view)
             frame.addView(DragPanel(context).also { drag = it }.view)
             frame.addView(GestureHint(context, ui).also { hint = it }.view)
+            frame.addView(LyricsPanel(context, ::previous, { js(JS_TOGGLE) }, ::next) { lyricsOn = false; lyrics?.show(false) }.also { lyrics = it }.view)
             frame.addView(offline)
             offlineScreen = offline
             frame.addView(AudioCover(context).also { cover = it }.view)
@@ -769,6 +881,11 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     private fun teardown() {
         client?.release()
         client = null
+        map?.release()
+        map = null
+        lyrics?.release()
+        lyrics = null
+        songKey = ""
         webView?.destroy()
         presentation?.dismiss()
         display?.release()
@@ -845,9 +962,12 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
             SystemClock.uptimeMillis() - stripsAt < STRIPS_MS)
         val silent = !bottomBar(h, widest) && !areaMoved
         js(stripsJs(if (silent) stripsOnSilent(collapsed, pin) else stripsOn(redesign(w, h, widest), !onRedesign, stripsUp(byArea, pin, areaEverUp, pageBounds(w, h) == noCardBounds(w, h)))))
-        val (l, t, r, b) = pageBounds(w, h)
+        val (left, page) = split(w, h)
+        if (left != null) openMap(frame).shown = true else map?.shown = false
         for (i in 0 until frame.childCount) {
-            frame.getChildAt(i).layoutParams = FrameLayout.LayoutParams(r - l, b - t).apply {
+            val child = frame.getChildAt(i)
+            val (l, t, r, b) = if (left != null && child === map?.view) left else page
+            child.layoutParams = FrameLayout.LayoutParams(r - l, b - t).apply {
                 leftMargin = l
                 topMargin = t
             }
@@ -859,6 +979,9 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     private fun pageBounds(w: Int, h: Int, a: List<Int>? = pageArea(redesign(w, h, widest), area, stable, idle)) =
         webViewBounds(w, h, a, redesign(w, h, widest))
 
+    // The map's bounds, if it shows, and what is left for the page (pageBounds without the map).
+    private fun split(w: Int, h: Int) = splitBounds(pageBounds(w, h), mapOn, choice(carContext, MAP_SIZE).toInt(), choice(carContext, MAP_SIDE) == "right")
+
     // The page's bounds with no media card: the whole surface, or on the redesign what its app bar leaves.
     private fun noCardBounds(w: Int, h: Int) = if (redesign(w, h, widest)) pageBounds(w, h, widest) else listOf(0, 0, w, h)
 
@@ -866,22 +989,23 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     private fun geometry(then: (Geometry) -> Unit) {
         val wv = webView ?: return
         val (w, h) = displaySize ?: return
-        val (l, t) = pageBounds(w, h)
+        val (l, t) = split(w, h).second
         wv.evaluateJavascript(JS_GEOMETRY) { then(parseGeometry(it, wv.resources.displayMetrics.density, l, t)) }
     }
 
-    private val onWatch get() = videoIdFromUrl(pageUrl) != null
+    private val onWatch get() = isWatchUrl(pageUrl)
 
     // Double tap (the host's onScale with factor 2): 10 s back on the player's left half, forward on its right half.
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
         touched()
+        if (onMap(focusX)) { mapTouch = true; map?.zoom(scaleFactor); return }
         if (scaleFactor != 2f || !onWatch) return // a pinch, or no video: nothing to read
         geometry { g ->
             val skip = doubleTapSkip(onWatch, scaleFactor, focusX, focusY, g.player)
             if (skip == 0) return@geometry
             js(jsSeekBy(skip))
             val (w, h) = displaySize ?: return@geometry
-            this.skip?.show(skip, pageBounds(w, h), area) { carContext.getString(R.string.seek_seconds, it) }
+            this.skip?.show(skip, split(w, h).second, area) { carContext.getString(R.string.seek_seconds, it) }
         }
     }
 
@@ -911,6 +1035,9 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     // the page. The seek happens once, when the drag ends (endDrag), not on every scroll.
     override fun onScroll(distanceX: Float, distanceY: Float) {
         touched()
+        // The host doesn't say where a drag is: it goes to the side tapped last.
+        if (mapTouch && map?.shown == true) { map?.drag(distanceX, distanceY); return }
+        lyrics?.takeIf { it.shown }?.let { return it.scroll(distanceY) }
         ui.removeCallbacks(endDrag)
         ui.postDelayed(endDrag, 300)
         // distanceX is how far the content would scroll: positive when the finger moves left.
@@ -943,6 +1070,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     }
 
     override fun onFling(velocityX: Float, velocityY: Float) {
+        if (mapTouch && map?.shown == true || lyrics?.shown == true) return
         ui.removeCallbacks(lift)
         val vy = pageFlingY(dragSeeking, dragChips, dragSumX, dragSumY, dragLastDy, velocityY)
         // The fling is the finger lifting: end the drag now, so the next scroll starts a new one (and stops this fling).
@@ -1000,7 +1128,7 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
 
     private fun showDrag() {
         val (w, h) = displaySize ?: return
-        val (l, _, r) = pageBounds(w, h)
+        val (l, _, r) = split(w, h).second
         dragTargetMs = dragTargetMs(dragStartMs, dragFingerX, (r - l).toFloat(), durationMs)
         drag?.show(dragTargetMs, durationMs, dragStartMs)
     }
@@ -1010,6 +1138,9 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
     override fun onClick(x: Float, y: Float) {
         touched()
         stripsShown()
+        mapTouch = onMap(x)
+        // The map and the song view have their own buttons: a tap there works at once, and brings the strips back too.
+        if (mapTouch || lyrics?.shown == true) { if (stripsHidden(area, stable)) invalidate(); return tap(x, y) }
         if (flinging) return stopFling() // a tap during the fling only stops it, as on a phone
         if (endCounting) return goHome.run() // the countdown's tap: go now
         // "Sem conexão" shows "Ver baixados": a tap opens the list, whose videos play with no network.
@@ -1024,6 +1155,11 @@ class YoutubeScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback {
             val ms = barTapMs(x, y, g.bar, g.durationMs)
             if (ms == null) tap(x, y) else js(jsSeekTo(ms / 1000.0))
         }
+    }
+
+    private fun onMap(x: Float): Boolean {
+        val (w, h) = displaySize ?: return false
+        return map?.shown == true && split(w, h).first?.let { x >= it[0] && x < it[2] } == true
     }
 
     private fun tap(x: Float, y: Float) {

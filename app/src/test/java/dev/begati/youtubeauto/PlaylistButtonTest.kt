@@ -13,17 +13,17 @@ class PlaylistButtonTest {
 
     @Test
     fun `PLB-01 a video in a list gets the playlist button before settings`() {
-        assertEquals(listOf("previous", "next", "playlist", "settings"), mapStrip(onWatch = true, hasNext = true, inList = true))
-        assertEquals(listOf("previous", "playlist", "settings"), mapStrip(onWatch = true, hasNext = false, inList = true))
+        assertEquals(listOf("previous", "next", "map", "settings"), mapStrip(onWatch = true, hasNext = true, inList = true))
+        assertEquals(listOf("previous", "playlist", "map", "settings"), mapStrip(onWatch = true, hasNext = false, inList = true))
     }
 
     @Test
     fun `PLB-02 no playlist button outside a list`() {
         // The strip's inList comes from the page's URL (playlistRowShown), as YoutubeScreen builds it.
-        assertEquals(listOf("previous", "next", "settings"), mapStrip(onWatch = true, hasNext = true, inList = playlistRowShown(video)))
-        assertEquals(listOf("goto", "settings"), mapStrip(onWatch = false, hasNext = true, inList = playlistRowShown(home)))
-        assertEquals(listOf("goto", "settings"), mapStrip(onWatch = false, hasNext = true, inList = playlistRowShown("https://m.youtube.com/playlist?list=PLx1x1x1x1x1")))
-        assertEquals(listOf("previous", "next", "playlist", "settings"), mapStrip(onWatch = true, hasNext = true, inList = playlistRowShown(mix)))
+        assertEquals(listOf("previous", "next", "map", "settings"), mapStrip(onWatch = true, hasNext = true, inList = playlistRowShown(video)))
+        assertEquals(listOf("goto", "map", "settings"), mapStrip(onWatch = false, hasNext = true, inList = playlistRowShown(home)))
+        assertEquals(listOf("goto", "map", "settings"), mapStrip(onWatch = false, hasNext = true, inList = playlistRowShown("https://m.youtube.com/playlist?list=PLx1x1x1x1x1")))
+        assertEquals(listOf("previous", "next", "map", "settings"), mapStrip(onWatch = true, hasNext = true, inList = playlistRowShown(mix)))
     }
 
     @Test

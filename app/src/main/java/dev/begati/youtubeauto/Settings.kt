@@ -47,7 +47,15 @@ internal val ASPECT = Choice(
     linkedMapOf("contain" to R.string.aspect_fit, "cover" to R.string.aspect_fill, "fill" to R.string.aspect_stretch),
     "cover", // fills the car screen; the button switches it (and the switch is kept, see nextAspect)
 )
-internal val CHOICES = listOf(QUALITY, SPEED, ASPECT, HOME_PAGE, TEXT_ZOOM)
+// Google Maps beside the page (see MapPane): its colours, side and share of the screen's width in percent.
+internal val MAP_LOOK = Choice(
+    "mapLook", R.string.map_look, linkedMapOf("dark" to R.string.map_dark, "light" to R.string.map_light, "satellite" to R.string.map_satellite), "dark",
+)
+internal val MAP_SIDE = Choice("mapSide", R.string.map_side, linkedMapOf("left" to R.string.map_left, "right" to R.string.map_right), "left")
+internal val MAP_SIZE = Choice(
+    "mapSize", R.string.map_size, linkedMapOf("35" to R.string.map_small, "45" to R.string.map_medium, "60" to R.string.map_large), "45",
+)
+internal val CHOICES = listOf(QUALITY, SPEED, ASPECT, HOME_PAGE, TEXT_ZOOM, MAP_LOOK, MAP_SIDE, MAP_SIZE)
 // Flags default to on (the behavior before they were settings), except captions and audio-only while moving.
 internal val FLAGS = listOf(
     Flag("skipAds", R.string.flag_skip_ads),
@@ -59,6 +67,8 @@ internal val FLAGS = listOf(
     Flag("captions", R.string.flag_captions, default = false),
     Flag("navOverlay", R.string.flag_nav_overlay), // needs notification access, asked on the phone (see Prefs)
     Flag("resumeOnReconnect", R.string.flag_resume_on_reconnect, default = false), // spec reconnect-resume
+    Flag("mapTraffic", R.string.map_traffic),
+    Flag("lyricsLrclib", R.string.lyrics_lrclib, default = false), // off: only YouTube Music's own lyrics
     Flag("wifiOnly", R.string.flag_wifi_only, default = false), // spec phone-download; phone only, not in CAR_SETTINGS
 )
 
@@ -78,6 +88,8 @@ internal val PHONE_GROUPS = listOf(
     R.string.group_ads to listOf("skipAds", "sponsorBlock"),
     R.string.group_car to listOf("audioWhileMoving", "background", "navOverlay", "home", "resumeOnReconnect", "textZoom"),
     R.string.group_downloads to listOf("wifiOnly"),
+    R.string.group_map to listOf("mapLook", "mapSide", "mapSize", "mapTraffic"),
+    R.string.youtube_music to listOf("lyricsLrclib"),
 )
 // Phone settings row icon per setting key.
 internal val SETTING_ICONS = mapOf(
@@ -86,7 +98,8 @@ internal val SETTING_ICONS = mapOf(
     "sponsorBlock" to R.drawable.ic_fast_forward, "audioWhileMoving" to R.drawable.ic_headphones,
     "background" to R.drawable.ic_picture_in_picture_alt, "home" to R.drawable.ic_home, "textZoom" to R.drawable.ic_format_size,
     "navOverlay" to R.drawable.ic_navigation, "resumeOnReconnect" to R.drawable.ic_history,
-    "wifiOnly" to R.drawable.ic_download,
+    "wifiOnly" to R.drawable.ic_download, "mapLook" to R.drawable.ic_map, "mapSide" to R.drawable.ic_picture_in_picture_alt,
+    "mapSize" to R.drawable.ic_aspect_ratio, "mapTraffic" to R.drawable.ic_navigation, "lyricsLrclib" to R.drawable.ic_lyrics,
 )
 // Summary shown under each phone switch: what it does, in the driver's words.
 internal val SWITCH_SUMMARIES = mapOf(
@@ -95,14 +108,16 @@ internal val SWITCH_SUMMARIES = mapOf(
     "autoplay" to R.string.summary_autoplay,
     "background" to R.string.summary_background, "captions" to R.string.summary_captions,
     "navOverlay" to R.string.summary_nav_overlay, "resumeOnReconnect" to R.string.summary_resume_on_reconnect,
-    "wifiOnly" to R.string.summary_wifi_only,
+    "wifiOnly" to R.string.summary_wifi_only, "mapTraffic" to R.string.map_traffic_summary,
+    "lyricsLrclib" to R.string.lyrics_lrclib_summary,
 )
 
 // Label of option [key] of [c], in the device's language.
 internal fun Context.label(c: Choice, key: String) = getString(c.options.getValue(key))
 
 // Not "settings": Autodroid 1.x saved "background" there as text, and reading it as a switch would crash.
-internal fun prefs(ctx: Context) = ctx.getSharedPreferences("youtube", Context.MODE_PRIVATE)
+internal const val PREFS_FILE = "youtube"
+internal fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
 internal fun choice(prefs: SharedPreferences, c: Choice) = prefs.getString(c.key, null)?.takeIf { it in c.options } ?: c.default
 internal fun setChoice(prefs: SharedPreferences, c: Choice, v: String) {
     if (v in c.options) prefs.edit().putString(c.key, v).apply()
@@ -129,7 +144,9 @@ internal val HOME_MENU = listOf(
 
 // The car's "Ir para" menu: "Baixados" first (the car's list of downloads, not a page; no scroll to reach it), then
 // the pages above.
-internal val GO_TO_MENU = listOf(Triple(DOWNLOADS_MENU, R.string.dl_title, R.drawable.ic_download)) + HOME_MENU
+internal val GO_TO_MENU = listOf(
+    Triple(MUSIC_HOME, R.string.youtube_music, R.drawable.ic_headphones), Triple(DOWNLOADS_MENU, R.string.dl_title, R.drawable.ic_download),
+) + HOME_MENU
 
 // Car settings' top row "Baixar este vídeo": only while a YouTube video is open (not a download's own page) (DL-24, DL-27).
 internal fun downloadRowShown(url: String) = videoIdFromUrl(url) != null && !isOfflineUrl(url)

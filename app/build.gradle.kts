@@ -14,8 +14,8 @@ android {
         applicationId = "com.husny.autodroid"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.0.0"
+        versionCode = 21
+        versionName = "2.1.0"
     }
 
     // Release key (kept out of git). Same key every time, so updates install over the old version.
@@ -54,6 +54,8 @@ dependencies {
     // Finds the video and audio links of a download (GPL-3.0, so the app is GPL-3.0 too).
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    // Runs the car screen without a car (src/debug LabActivity).
+    debugImplementation("androidx.car.app:app-testing:1.4.0")
     testImplementation("junit:junit:4.13.2")
     // android.jar's org.json is a throwing stub on the JVM; the real one runs the feed parser in tests.
     testImplementation("org.json:json:20240303")

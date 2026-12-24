@@ -9,12 +9,12 @@ import org.junit.Test
 class PrevNextTest {
     @Test
     fun `PN-01 on a video the side strip is previous, next, settings`() {
-        assertEquals(listOf("previous", "next", "settings"), mapStrip(onWatch = true, hasNext = true, inList = false))
+        assertEquals(listOf("previous", "next", "map", "settings"), mapStrip(onWatch = true, hasNext = true, inList = false))
     }
 
     @Test
     fun `PN-02 without a next video the next button is gone`() {
-        assertEquals(listOf("previous", "settings"), mapStrip(onWatch = true, hasNext = false, inList = false))
+        assertEquals(listOf("previous", "map", "settings"), mapStrip(onWatch = true, hasNext = false, inList = false))
     }
 
     @Test
@@ -31,8 +31,8 @@ class PrevNextTest {
 
     @Test
     fun `FIX-04 off a video the side strip has Go to and settings`() {
-        assertEquals(listOf("goto", "settings"), mapStrip(onWatch = false, hasNext = true, inList = false))
-        assertEquals(listOf("goto", "settings"), mapStrip(onWatch = false, hasNext = false, inList = false))
+        assertEquals(listOf("goto", "map", "settings"), mapStrip(onWatch = false, hasNext = true, inList = false))
+        assertEquals(listOf("goto", "map", "settings"), mapStrip(onWatch = false, hasNext = false, inList = false))
         // On a video only the video's verbs and settings: the aspect is in the car settings.
         assertFalse("aspect" in mapStrip(onWatch = true, hasNext = true, inList = false))
     }

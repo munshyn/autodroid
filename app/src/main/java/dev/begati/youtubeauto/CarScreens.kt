@@ -284,10 +284,10 @@ class SignInScreen(ctx: CarContext) : Screen(ctx) {
 }
 
 /** Car keyboard: the virtual display has no IME, so text input goes through the host's SearchTemplate. */
-class SearchScreen(ctx: CarContext, private val onQuery: (String) -> Unit) : Screen(ctx) {
+class SearchScreen(ctx: CarContext, private val key: String = "recentSearches", private val onQuery: (String) -> Unit) : Screen(ctx) {
     private fun search(q: String) {
         val prefs = prefs(carContext)
-        prefs.edit().putString("recentSearches", addRecentSearch(recentSearches(prefs), q).joinToString("\n")).apply()
+        prefs.edit().putString(key, addRecentSearch(recentSearches(prefs, key), q).joinToString("\n")).apply()
         onQuery(q)
         screenManager.pop()
     }
@@ -295,7 +295,7 @@ class SearchScreen(ctx: CarContext, private val onQuery: (String) -> Unit) : Scr
     // Recent searches as one-tap rows: typing on the car keyboard is the slow part. None yet: say what to do.
     override fun onGetTemplate(): SearchTemplate {
         val list = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.search_hint))
-        for (q in recentSearches(prefs(carContext))) list.addItem(
+        for (q in recentSearches(prefs(carContext), key)) list.addItem(
             Row.Builder().setTitle(q).setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_history)).setTint(CarColor.DEFAULT).build())
                 .setOnClickListener { search(q) }.build()
         )
@@ -309,7 +309,7 @@ class SearchScreen(ctx: CarContext, private val onQuery: (String) -> Unit) : Scr
     }
 }
 
-private fun recentSearches(prefs: SharedPreferences) = prefs.getString("recentSearches", "").orEmpty().lines().filter { it.isNotBlank() }
+private fun recentSearches(prefs: SharedPreferences, key: String) = prefs.getString(key, "").orEmpty().lines().filter { it.isNotBlank() }
 
 /** [recent] with [q] first: blank ignored, an earlier same search (any case) moved up, at most 5 kept. */
 internal fun addRecentSearch(recent: List<String>, q: String): List<String> {
