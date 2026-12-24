@@ -93,9 +93,9 @@ internal class MapPane(private val ctx: Context, private val onSearch: () -> Uni
         )
     }
 
-    /** Starts following the GPS and opens the map; without location access the map just doesn't follow. */
+    /** Starts following the GPS, if allowed; the last known position. */
     @SuppressLint("MissingPermission")
-    fun start(url: String? = null) {
+    private fun follow(): Location? {
         var at: Location? = null
         if (hasLocation(ctx)) {
             locations.removeUpdates(listener)
@@ -104,6 +104,15 @@ internal class MapPane(private val ctx: Context, private val onSearch: () -> Uni
                 locations.getLastKnownLocation(p)?.let { l -> if (at == null || l.time > at!!.time) at = l }
             }
         }
+        return at
+    }
+
+    /** Location was just allowed on the phone: the open map follows from now on, keeping its page. */
+    fun locationAllowed() { follow()?.let(::feed) }
+
+    /** Follows the GPS and opens the map; without location access the map just doesn't follow. */
+    fun start(url: String? = null) {
+        val at = follow()
         view.loadUrl(url ?: at?.let { "$MAPS/@${it.latitude},${it.longitude},16z?hl=en" } ?: "$MAPS?hl=en")
         // The page asks for a position once its scripts run.
         at?.let { l -> for (ms in listOf(1500L, 4000L)) ui.postDelayed({ feed(l) }, ms) }

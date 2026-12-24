@@ -4,7 +4,7 @@
 
 <p align="center">YouTube and YouTube Music on your Android Auto screen, with Google Maps beside them.</p>
 
-<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.3.0.apk"><b>⬇ Download Autodroid 2.3.0 (APK, 9.9 MB)</b></a></p>
+<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.3.1.apk"><b>⬇ Download Autodroid 2.3.1 (APK, 9.9 MB)</b></a></p>
 
 It shows YouTube's mobile site on the car screen and turns the phone into a remote control.
 
@@ -58,7 +58,7 @@ installer**. A plain tap on the APK or `adb install` isn't enough, and every upd
 **From a PC** (works on Android 14), with Wireless debugging on:
 
 ```powershell
-.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.3.0.apk
+.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.3.1.apk
 ```
 
 **On the phone only:** install the APK with [KingInstaller](https://github.com/fcaronte/KingInstaller). Try it with all

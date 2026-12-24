@@ -120,8 +120,15 @@ html.yta-route:not(.yta-raw) #yta-trip,html.yta-drive #yta-trip{display:flex}`
     if (!document.getElementById('yta')) build()
     document.querySelector('button[jsaction*="dismiss_action"]')?.click()
     // The panel that holds the map: tiles, or the dot of the car's position.
-    if (!document.querySelector('[data-yta-map]')) [...document.querySelectorAll('#app>div')]
-      .find(d => d.querySelector('canvas') || [...d.querySelectorAll('img')].some(i => /\/maps\/vt|\/kh\?/.test(i.src)))?.setAttribute('data-yta-map', '')
+    if (!document.querySelector('[data-yta-map]')) {
+      const map = [...document.querySelectorAll('#app>div')]
+        .find(d => d.querySelector('canvas') || [...d.querySelectorAll('img')].some(i => /\/maps\/vt|\/kh\?/.test(i.src)))
+      if (map) {
+        map.setAttribute('data-yta-map', '')
+        // Hidden until now, so the map may have started at size 0 and drawn a single tile: it measures again on resize.
+        for (const ms of [0, 1000, 3000]) setTimeout(() => dispatchEvent(new Event('resize')), ms)
+      }
+    }
     const look = ytaMap.look()
     cls.toggle('yta-dark', look === 'dark')
     cls.toggle('yta-light', look === 'light')

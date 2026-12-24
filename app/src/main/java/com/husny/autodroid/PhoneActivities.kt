@@ -8,8 +8,10 @@ import android.os.Bundle
 // GPS speed for the car's audio-only cover (see YoutubeScreen.listenSpeed); only the phone can show the prompt.
 // A grant (from requestLocation) tells a running car screen to start the GPS it could not start before.
 internal fun Activity.locationAnswered() {
-    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
         prefs(this).edit().putLong("locationGrantedAt", System.currentTimeMillis()).apply()
+        carLink?.shownMap?.locationAllowed()
+    }
 }
 
 internal fun Activity.requestLocation() {
