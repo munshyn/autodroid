@@ -6,16 +6,15 @@ plugins {
 }
 
 android {
-    // The code comes from github.com/begati/yt-auto; its package name is kept so upstream fixes merge easily.
-    namespace = "dev.begati.youtubeauto"
+    namespace = "com.husny.autodroid"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "com.husny.autodroid"
         minSdk = 29
         targetSdk = 35
-        versionCode = 21
-        versionName = "2.1.0"
+        versionCode = 22
+        versionName = "2.2.0"
     }
 
     // Release key (kept out of git). Same key every time, so updates install over the old version.

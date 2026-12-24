@@ -107,7 +107,6 @@
     <string name="previous">Önceki</string>
     <string name="next">Sonraki</string>
     <string name="playback_options">Oynatma seçenekleri</string>
-    <string name="tip_title">Bana bir kahve ısmarla</string>
     <string name="dl_reason_live">canlı yayın</string>
     <string name="dl_reason_private">gizli</string>
     <string name="dl_reason_removed">kaldırıldı</string>

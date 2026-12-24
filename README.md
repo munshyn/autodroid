@@ -4,10 +4,9 @@
 
 <p align="center">YouTube and YouTube Music on your Android Auto screen, with Google Maps beside them.</p>
 
-<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.1.0.apk"><b>⬇ Download Autodroid 2.1.0 (APK, 9.6 MB)</b></a></p>
+<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.2.0.apk"><b>⬇ Download Autodroid 2.2.0 (APK, 9.6 MB)</b></a></p>
 
-Autodroid 2 is based on [YT Auto](https://github.com/begati/yt-auto) by Evandro Begati. It shows YouTube's mobile
-site on the car screen and turns the phone into a remote control.
+It shows YouTube's mobile site on the car screen and turns the phone into a remote control.
 
 > [!WARNING]
 > Video keeps playing while the car moves. It is meant for passengers: a driver watching video is dangerous and may be
@@ -20,9 +19,11 @@ site on the car screen and turns the phone into a remote control.
 The map button on the car screen puts Google Maps next to YouTube. It is Google Maps' web page, following the phone's
 GPS, because Android Auto can't show the real Maps app next to another navigation app.
 
-- Search with the car keyboard, see traffic and the route, tap **Start** and the map follows the car.
+- Laid out like Google Maps on Android Auto, for a car only: a full map, **Search**, a trip card with time, distance and
+  arrival, **Start**, and **Re-center** after you move the map. It asks for a fresh route every 4 minutes.
+- A name several places share ("Petronas") shows a list to pick from.
 - **No voice and no turn arrows from this map.** For those, also start the route in the Maps app on the phone: its next
-  turn then shows on the car screen (phone settings › **On-screen navigation**, allow notification access) and it speaks.
+  turn then shows on the map (phone settings › **On-screen navigation**, allow notification access) and it speaks.
 - Phone settings: dark, light or satellite; left or right; small, medium or large; traffic on or off.
 - A drag goes to the side you tapped last: Android Auto doesn't tell the app where a drag happens.
 
@@ -54,7 +55,7 @@ installer**. A plain tap on the APK or `adb install` isn't enough, and every upd
 **From a PC** (works on Android 14), with Wireless debugging on:
 
 ```powershell
-.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.1.0.apk
+.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.2.0.apk
 ```
 
 **On the phone only:** install the APK with [KingInstaller](https://github.com/fcaronte/KingInstaller). Try it with all
@@ -69,9 +70,7 @@ own signing key, described in a `keystore.properties` file (`storeFile`, `storeP
 
 ## License
 
-[GPL-3.0](LICENSE), as YT Auto (© 2026 Evandro Begati) and
-[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), which it uses for downloads. Changes from YT Auto
-1.13 (December 2026): name, icon, app ID and signing, a separate settings file, no check for new YT Auto versions,
-Google Maps beside the page, and YouTube Music with lyrics.
+[GPL-3.0](LICENSE). Autodroid contains code from YT Auto 1.13 (© 2026 Evandro Begati, GPL-3.0), changed since December
+2026, and uses NewPipeExtractor (GPL-3.0) for downloads.
 
 Not affiliated with Google, YouTube or Android Auto.

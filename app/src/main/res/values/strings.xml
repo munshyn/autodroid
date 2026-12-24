@@ -107,7 +107,6 @@
     <string name="previous">Previous</string>
     <string name="next">Next</string>
     <string name="playback_options">Playback options</string>
-    <string name="tip_title">Buy me a coffee</string>
     <string name="dl_reason_live">live</string>
     <string name="dl_reason_private">private</string>
     <string name="dl_reason_removed">removed</string>
@@ -127,7 +126,6 @@
     <string name="zoom_115" translatable="false" formatted="false">115%</string>
     <string name="zoom_130" translatable="false" formatted="false">130%</string>
     <string name="zoom_150" translatable="false" formatted="false">150%</string>
-    <string name="tip_url" translatable="false">ko-fi.com/evandrobegati</string>
     <string name="dl_title">Downloads</string>
     <string name="dl_notif_queue">%1$d%% · %2$d queued</string>
     <string name="dl_notif_pct">%1$d%%</string>
