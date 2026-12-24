@@ -4,7 +4,7 @@
 
 <p align="center">YouTube and YouTube Music on your Android Auto screen, with Google Maps beside them.</p>
 
-<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.2.0.apk"><b>⬇ Download Autodroid 2.2.0 (APK, 9.6 MB)</b></a></p>
+<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.3.0.apk"><b>⬇ Download Autodroid 2.3.0 (APK, 9.9 MB)</b></a></p>
 
 It shows YouTube's mobile site on the car screen and turns the phone into a remote control.
 
@@ -36,8 +36,11 @@ sends the song and artist name to lrclib.net. YouTube Music shows its own ads un
 
 ## The phone is the remote
 
-- Tap a video, or a song under the headphones icon, and it plays in the car. Play, pause, next and seek from the bar.
-- The map icon: show or hide the map, send a destination, start, stop, zoom and change its look.
+<p align="center"><img src="docs/screens/phone-app.png" width="820" alt="The phone app: remote, player, car map and browse"></p>
+
+- **Remote**: what plays in the car, with seek, previous, play and next, and the car's map: show or hide it, send a
+  destination, start, stop and zoom. Tap the song for quality, speed and aspect; tap **Car map** for bigger buttons.
+- **Browse**: YouTube or YouTube Music. Tap a video or a song and it plays in the car.
 - **Share › Autodroid** from YouTube, YouTube Music or a place in Google Maps.
 
 ## Also
@@ -55,7 +58,7 @@ installer**. A plain tap on the APK or `adb install` isn't enough, and every upd
 **From a PC** (works on Android 14), with Wireless debugging on:
 
 ```powershell
-.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.2.0.apk
+.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.3.0.apk
 ```
 
 **On the phone only:** install the APK with [KingInstaller](https://github.com/fcaronte/KingInstaller). Try it with all
@@ -71,6 +74,6 @@ own signing key, described in a `keystore.properties` file (`storeFile`, `storeP
 ## License
 
 [GPL-3.0](LICENSE). Autodroid contains code from YT Auto 1.13 (© 2026 Evandro Begati, GPL-3.0), changed since December
-2026, and uses NewPipeExtractor (GPL-3.0) for downloads.
+2026, and uses NewPipeExtractor (GPL-3.0) for downloads and the Barlow typeface (SIL Open Font License 1.1).
 
 Not affiliated with Google, YouTube or Android Auto.

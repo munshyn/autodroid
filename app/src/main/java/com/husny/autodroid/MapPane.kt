@@ -49,6 +49,7 @@ internal var pendingPlace: String? = null
 /** Shows the car's map with the route to [place], now or when the car screen opens. */
 internal fun sendPlace(ctx: Context, place: String) {
     pendingPlace = place
+    routeReady = true
     prefs(ctx).edit().putBoolean("mapSplit", true).apply()
     carLink?.takePlace()
 }

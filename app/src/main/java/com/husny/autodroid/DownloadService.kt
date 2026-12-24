@@ -96,7 +96,7 @@ class DownloadService : Service() {
                 }
             } ?: return
             // Nothing a video does stops the queue: an error runOne did not expect is logged and the next one starts.
-            try { runOne(d) } catch (e: Exception) { android.util.Log.e("YTAuto", "download ${d.id}", e) }
+            try { runOne(d) } catch (e: Exception) { android.util.Log.e("Autodroid", "download ${d.id}", e) }
         }
     }
 
@@ -161,7 +161,7 @@ class DownloadService : Service() {
             // Deleted meanwhile (during the mux, the rename fails): nothing to mark, its files go.
             if (loadDownloads(this).none { it.id == id }) return deleteFiles(this, id)
             val reason = if (noSpace(e)) R.string.dl_reason_space else failureReason(e)
-            android.util.Log.w("YTAuto", "download $id failed", e)
+            android.util.Log.w("Autodroid", "download $id failed", e)
             deleteFiles(this, id, keepDone = true)
             downloadFile(this, id).delete()
             updateDownloads(this) { list -> list.map { if (it.id == id) it.copy(state = State.FAILED, error = getString(reason), progress = 0) else it } }

@@ -30,10 +30,13 @@ private const val MUSIC_LYRICS =
         "const w=(JSON.stringify(m).match(/\"description\":\\{\"runs\":\\[\\{\"text\":(\"(?:[^\"\\\\]|\\\\.)*\")/)||[])[1];" +
         "say(w?JSON.parse(w).split('\\n').map(x=>[-1,x]):[])}catch(e){say([])}})"
 
-// Phone page: the phone never plays. A song that starts is paused and sent to the car (remote.cast).
+// Phone page: the phone never plays. A song that starts some other way (Play all) is paused and sent to the car (remote.cast).
 internal const val MUSIC_PHONE_JS =
     "(()=>{if(window.__ytrm)return;window.__ytrm=1;let last='';" +
         "document.addEventListener('play',e=>e.target.pause&&e.target.pause(),true);" +
+        // A tapped song goes straight to the car, without opening the page's own player.
+        "document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href*=\"watch?v=\"]');" +
+        "if(a&&remote.cast(a.href)){e.preventDefault();e.stopImmediatePropagation()}},true);" +
         "setInterval(()=>{document.querySelectorAll('video').forEach(v=>v.paused||v.pause());" +
         "const p=document.getElementById('movie_player'),d=p&&p.getVideoData&&p.getVideoData();" +
         "if(d&&d.video_id&&d.video_id!==last){last=d.video_id;remote.cast('https://music.youtube.com/watch?v='+last)}},300)})()"

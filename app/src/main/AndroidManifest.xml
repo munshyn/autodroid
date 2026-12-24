@@ -50,6 +50,9 @@
         <!-- Remote for the map on the car screen. -->
         <activity android:name=".MapRemoteActivity" />
 
+        <!-- What plays in the car, full screen. -->
+        <activity android:name=".PlayerActivity" />
+
         <!-- Offline downloads: see and delete them on the phone. -->
         <activity android:name=".DownloadsActivity" />
 

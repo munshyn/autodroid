@@ -5,9 +5,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.media.session.MediaController
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -44,8 +44,9 @@ private const val SIGN_IN_URL = "https://accounts.google.com/ServiceLogin?servic
     "https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Dm%26next%3D%252F"
 
 /**
- * Phone launcher screen: YouTube, signed in or not (sign in from the page). WebView cookies are app-wide, so the car WebView
- * picks up the session. Google rejects embedded WebViews by the "; wv" UA token, hence the strip.
+ * The phone app (approved design, December 2026): Remote, with what plays in the car and the car's map, and Browse, with
+ * YouTube or YouTube Music to choose from. Both stay alive, so the page keeps its place. WebView cookies are app-wide,
+ * so the car's WebView picks up a sign-in done here. Google rejects embedded WebViews by the "; wv" UA token, hence the strip.
  */
 // ponytail: UA trick can break if Google tightens WebView detection; fallback is a cookie export from a real browser
 class LoginActivity : Activity() {
@@ -53,30 +54,103 @@ class LoginActivity : Activity() {
         locationAnswered()
 
     private var client: OfflineRetry? = null
-    private var web: WebView? = null
-    private var bar: RemoteBar? = null
-    private var banner: View? = null
-    private var installBanner: View? = null
+    private lateinit var web: WebView
+    private lateinit var player: PlayerSection
+    private lateinit var map: MapControls
+    private lateinit var mini: MiniPlayer
+    private lateinit var status: android.widget.TextView
+    private lateinit var watch: CarWatch
+    private lateinit var signIn: View
+    private lateinit var sources: Segments
+    private lateinit var remotePage: View
+    private lateinit var browsePage: View
+    private lateinit var tabs: List<View>
+    private var browsing = false
+    private var signingIn = false
     // Phone -> car: the same session the steering wheel uses; it opens the video in the car, or keeps it for later.
     private val car by lazy { MediaController(this, mediaSession(this).sessionToken) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         startDownloads(this) // the queue resumes when the app opens after it was killed mid-download
-        // Spec app-bar-icon: the launcher icon beside "Autodroid", the only cue that this is not the YouTube site.
-        // Drawn at 32dp: at the bar's own size the adaptive icon fills its height and outweighs the title. The bar puts no
-        // space between the icon and the title, so the icon carries 12dp of it on its end side (the left one in RTL).
-        actionBar?.apply {
-            val dp = resources.displayMetrics.density
-            val px = (32 * dp).toInt()
-            val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
-            getDrawable(R.mipmap.ic_launcher)!!.apply { setBounds(0, 0, px, px) }.draw(android.graphics.Canvas(bmp))
-            setIcon(android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.BitmapDrawable(resources, bmp)))
-                .apply { setLayerInsetEnd(0, (12 * dp).toInt()) })
-            setDisplayShowHomeEnabled(true)
+        remotePage = remote()
+        browsePage = browse()
+        tabs = listOf(tab(R.drawable.p_remote, R.string.tab_remote, false), tab(R.drawable.p_browse, R.string.tab_browse, true))
+        setContentView(column(
+            FrameLayout(this).apply { addView(remotePage); addView(browsePage) }.sized(-1, 0, 1f),
+            divider(),
+            row(*tabs.toTypedArray()).apply { setBackgroundColor(PANEL) }.sized(-1, 64),
+        ).apply { setBackgroundColor(BG) })
+        watch = CarWatch(car) { p ->
+            status.show(getString(when {
+                p.carOpen && p.on && p.title != null -> R.string.video_sent
+                p.carOpen -> R.string.car_on
+                else -> R.string.car_off
+            }))
+            status.setTextColor(if (p.carOpen && p.on && p.title != null) ICE else INK2)
+            player.show(p, installWarningNow())
+            map.show()
+            mini.show(p)
+            if (signingIn) mini.view.visibility = View.GONE
         }
+        open(savedInstanceState?.getBoolean("browsing") ?: false)
+        checkSignIn()
+        // Audio-only turned on in the car: the car can't ask for location, so the phone does on its next launch.
+        if (savedInstanceState == null && flag(this, "audioWhileMoving")) requestLocation()
+    }
+
+    private fun tab(icon: Int, name: Int, browse: Boolean) = column(icon(icon), label(getString(name), 13f).sized(-2, -2, top = 3)).apply {
+        gravity = Gravity.CENTER
+        background = pressable(null, 0)
+        isFocusable = true
+        setOnClickListener { open(browse) }
+    }.sized(0, -1, 1f)
+
+    private fun open(browse: Boolean) {
+        browsing = browse
+        remotePage.visibility = if (browse) View.GONE else View.VISIBLE
+        browsePage.visibility = if (browse) View.VISIBLE else View.GONE
+        tabs.forEachIndexed { i, t ->
+            val on = (i == 1) == browse
+            t.isSelected = on
+            val c = if (on) ICE else INK2
+            ((t as ViewGroup).getChildAt(0) as android.widget.ImageView).imageTintList = tint(c)
+            (t.getChildAt(1) as android.widget.TextView).setTextColor(c)
+        }
+    }
+
+    private fun downloadsButton() = iconButton(R.drawable.p_dl, R.string.dl_title) { startActivity(Intent(this, DownloadsActivity::class.java)) }
+
+    private fun remote(): View {
+        status = label("", 13f, INK2)
+        player = PlayerSection(this, car) { open(true) }
+        map = MapControls(this, big = false)
+        return column(
+            row(
+                android.widget.ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }.sized(32, 32),
+                column(label(getString(R.string.app_title), 24f, face = Face.HEAD), status.sized(-2, -2, top = 2)).sized(0, -2, 1f, start = 10),
+                downloadsButton(), iconButton(R.drawable.p_gear, R.string.settings) { startActivity(Intent(this, SettingsActivity::class.java)) },
+            ).pad(16, 0, 4, 0).sized(-1, 56),
+            android.widget.ScrollView(this).apply {
+                isFillViewport = true
+                addView(column(player.view, divider(), map.view.apply { setBackgroundColor(PANEL) }.sized(-1, 0, 1f)), ViewGroup.LayoutParams(-1, -2))
+            }.sized(-1, 0, 1f),
+        )
+    }
+
+    private fun browse(): View {
+        mini = MiniPlayer(this, car)
         val offline = offlineView(this)
-        val barBox = FrameLayout(this) // the remote bar sets its own visibility; this hides it on Google's sign-in
+        sources = Segments(this, listOf("YouTube", getString(R.string.youtube_music)), 0, 48, 15f) { web.loadUrl(if (it == 1) MUSIC_HOME else "https://m.youtube.com") }
+        signIn = row(
+            icon(R.drawable.p_user), label(getString(R.string.banner_text), 14f).sized(0, -2, 1f, start = 8),
+            label(getString(R.string.banner_signin), 16f, ICE, Face.BOLD).pad(10, 0).apply {
+                gravity = Gravity.CENTER
+                background = pressable(null)
+                setOnClickListener { web.loadUrl(SIGN_IN_URL) }
+            }.sized(-2, 48),
+            iconButton(R.drawable.p_x, R.string.close, 48, 20) { closeBanner(prefs(this)); checkSignIn() },
+        ).pad(12, 8, 0, 8).apply { setBackgroundColor(PANEL) }
         val retrying = object : OfflineRetry(this, offline) {
             override fun onLoaded(view: WebView) {
                 if (isMusicUrl(view.url)) { view.evaluateJavascript(MUSIC_PHONE_JS, null); return checkSignIn() }
@@ -87,176 +161,85 @@ class LoginActivity : Activity() {
 
             // Every main-frame navigation, page loads and in-page ones alike.
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                barBox.visibility = if (isCarSignIn(url)) View.GONE else View.VISIBLE
+                signingIn = isCarSignIn(url)
+                if (!signingIn) sources.select(if (isMusicUrl(url)) 1 else 0)
             }
         }.also { client = it }
-        bar = RemoteBar(this, car).also { barBox.addView(it) }
-        val page = FrameLayout(this).apply {
-            addView(WebView(context).also { web = it }.apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.userAgentString = settings.userAgentString.replace("; wv", "")
-                settings.mediaPlaybackRequiresUserGesture = true // no autoplay on the phone; PHONE_JS pauses the rest
-                addJavascriptInterface(object {
-                    /** Sends [url]'s video to the car; false when it has no video id (the page then follows the link). */
-                    @JavascriptInterface
-                    fun cast(url: String): Boolean {
-                        val id = videoIdFromUrl(url)?.let { if (isMusicUrl(url)) MUSIC_PREFIX + it else it } ?: return false
-                        runOnUiThread {
-                            if (!carPlaying()) {
-                                android.widget.Toast.makeText(
-                                    this@LoginActivity, R.string.video_saved,
-                                    android.widget.Toast.LENGTH_LONG,
-                                ).show()
-                            }
-                            car.transportControls.playFromMediaId(id, null)
-                        }
-                        return true
-                    }
-
-
-                    /** The ids a card shows with ✓, comma-joined (spec phone-download-button, PDB-03). */
-                    @JavascriptInterface
-                    fun downloaded(): String = downloadedIds(loadDownloads(this@LoginActivity)).joinToString(",")
-
-                    /** A card's download button: queues [url]'s video; true when it is now in Downloads (PDB-02, PDB-04). */
-                    @JavascriptInterface
-                    fun download(url: String): Boolean {
-                        val ctx = this@LoginActivity
-                        val action = cardTap(url, loadDownloads(ctx), System.currentTimeMillis())
-                        if (action is Submit.Queue) {
-                            // The rule decided on one read; the store adds it again under its lock, as Share does.
-                            val id = action.id
-                            updateDownloads(ctx) { list -> enqueue(list, id, System.currentTimeMillis()).first }
-                            startDownloads(ctx)
-                        }
-                        val said = when (action) { is Submit.Queue -> R.string.dl_added; Submit.Already -> R.string.dl_already; else -> return false }
-                        runOnUiThread { android.widget.Toast.makeText(ctx, said, android.widget.Toast.LENGTH_SHORT).show() }
-                        return true
-                    }
-                }, "remote")
-                webViewClient = retrying
-                // No sign-in required: the page's own "Fazer login" leads to accounts.google.com in this WebView.
-                loadUrl("https://m.youtube.com")
-            })
-            addView(offline)
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.userAgentString = settings.userAgentString.replace("; wv", "")
+            settings.mediaPlaybackRequiresUserGesture = true // no autoplay on the phone; PHONE_JS pauses the rest
+            addJavascriptInterface(Remote(), "remote")
+            webViewClient = retrying
+            // No sign-in required: the page's own "Sign in" leads to accounts.google.com in this WebView.
+            loadUrl("https://m.youtube.com")
         }
-        setContentView(android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            addView(installBanner().also { installBanner = it })
-            addView(signInBanner().also { banner = it })
-            addView(page, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(barBox)
-        })
-        checkSignIn()
-        if (savedInstanceState == null) {
-            // Audio-only turned on in the car: the car can't ask for location, so the phone does on its next launch.
-            if (flag(this, "audioWhileMoving")) requestLocation()
+        return column(
+            row(sources.sized(0, 48, 1f), downloadsButton()).pad(12, 0, 4, 0).sized(-1, 56),
+            signIn,
+            FrameLayout(this).apply { addView(web); addView(offline) }.sized(-1, 0, 1f),
+            mini.view,
+        )
+    }
+
+    /** What the pages call (PHONE_JS, MUSIC_PHONE_JS, phoneDownloadJs), off the main thread. */
+    private inner class Remote {
+        /** Sends [url]'s video to the car; false when it has no video id (the page then follows the link). */
+        @JavascriptInterface
+        fun cast(url: String): Boolean {
+            val id = videoIdFromUrl(url)?.let { if (isMusicUrl(url)) MUSIC_PREFIX + it else it } ?: return false
+            runOnUiThread {
+                toast(if (carPlaying()) R.string.video_sent else R.string.video_saved)
+                car.transportControls.playFromMediaId(id, null)
+            }
+            return true
+        }
+
+        /** The ids a card shows with a tick, comma-joined (spec phone-download-button, PDB-03). */
+        @JavascriptInterface
+        fun downloaded(): String = downloadedIds(loadDownloads(this@LoginActivity)).joinToString(",")
+
+        /** A card's download button: queues [url]'s video; true when it is now in Downloads (PDB-02, PDB-04). */
+        @JavascriptInterface
+        fun download(url: String): Boolean {
+            val ctx = this@LoginActivity
+            val action = cardTap(url, loadDownloads(ctx), System.currentTimeMillis())
+            if (action is Submit.Queue) {
+                // The rule decided on one read; the store adds it again under its lock, as Share does.
+                val id = action.id
+                updateDownloads(ctx) { list -> enqueue(list, id, System.currentTimeMillis()).first }
+                startDownloads(ctx)
+            }
+            val said = when (action) { is Submit.Queue -> R.string.dl_added; Submit.Already -> R.string.dl_already; else -> return false }
+            runOnUiThread { toast(said) }
+            return true
         }
     }
 
-    // Back from KingInstaller (or the system) after a reinstall: the warning goes away without restarting the app.
+    private fun toast(text: Int) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
+
     override fun onResume() {
         super.onResume()
-        // KingInstaller may have just been installed (or removed): rebuild the strip so its text and button follow.
-        installBanner?.let { old ->
-            val parent = old.parent as? android.view.ViewGroup ?: return@let
-            val at = parent.indexOfChild(old)
-            parent.removeView(old)
-            parent.addView(installBanner().also { installBanner = it }, at)
-        }
         checkSignIn()
+        watch.start()
     }
 
-    // Spec install-check: flag icon, "Reinstale pelo KingInstaller" and the effect, open/get KingInstaller and X (Ignorar,
-    // until the app is installed again). Same strip as the sign-in banner, which it replaces while shown.
-    private fun installBanner() = android.widget.LinearLayout(this).apply {
-        val dp = resources.displayMetrics.density
-        gravity = android.view.Gravity.CENTER_VERTICAL
-        setBackgroundColor(0xFF1F1F1F.toInt())
-        setPadding((12 * dp).toInt(), (8 * dp).toInt(), 0, (8 * dp).toInt())
-        val white = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-        val (title, text) = installTextsNow()
-        addView(android.widget.ImageView(context).apply {
-            setImageResource(R.drawable.ic_flag)
-            imageTintList = white
-        })
-        addView(android.widget.LinearLayout(context).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding((12 * dp).toInt(), 0, (8 * dp).toInt(), 0)
-            addView(android.widget.TextView(context).apply {
-                setText(title)
-                setTextColor(android.graphics.Color.WHITE)
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-            })
-            addView(android.widget.TextView(context).apply {
-                setText(text)
-                setTextColor(0xB3FFFFFF.toInt())
-            })
-            addView(android.widget.Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-                val king = packageManager.getLaunchIntentForPackage(KING_PACKAGE)
-                when (kingAction(king != null)) {
-                    KingAction.OPEN -> { setText(R.string.install_open_king); setOnClickListener { startActivity(king) } }
-                    KingAction.DOWNLOAD -> {
-                        setText(R.string.install_get_king)
-                        setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(KING_RELEASES))) }
-                    }
-                }
-                setPadding(0, 0, 0, 0)
-                minWidth = 0
-                minimumWidth = 0
-            })
-        }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-        addView(android.widget.ImageButton(context).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = white
-            contentDescription = getString(R.string.install_ignore)
-            setBackgroundResource(obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless)).run {
-                getResourceId(0, 0).also { recycle() }
-            })
-            minimumWidth = (48 * dp).toInt()
-            minimumHeight = (48 * dp).toInt()
-            setOnClickListener {
-                prefs(this@LoginActivity).edit().putLong("installIgnoredAt", installedAt()).apply()
-                checkSignIn()
-            }
-        })
+    override fun onPause() {
+        super.onPause()
+        watch.stop()
+        CookieManager.getInstance().flush()
     }
 
-    // Account icon, "Entre para ver suas inscrições no carro", Entrar (Google's sign-in here) and X (closes until the next change).
-    private fun signInBanner() = android.widget.LinearLayout(this).apply {
-        val dp = resources.displayMetrics.density
-        gravity = android.view.Gravity.CENTER_VERTICAL
-        setBackgroundColor(0xFF1F1F1F.toInt()) // same as the remote bar
-        setPadding((12 * dp).toInt(), (4 * dp).toInt(), 0, (4 * dp).toInt())
-        val white = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-        addView(android.widget.ImageView(context).apply {
-            setImageResource(R.drawable.ic_account_circle)
-            imageTintList = white
-        })
-        addView(android.widget.TextView(context).apply {
-            setText(R.string.banner_text)
-            setTextColor(android.graphics.Color.WHITE)
-            setPadding((12 * dp).toInt(), 0, (8 * dp).toInt(), 0)
-        }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-        addView(android.widget.Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-            setText(R.string.banner_signin)
-            setOnClickListener { web?.loadUrl(SIGN_IN_URL) }
-        })
-        addView(android.widget.ImageButton(context).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = white
-            contentDescription = getString(R.string.close)
-            setBackgroundResource(obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless)).run {
-                getResourceId(0, 0).also { recycle() }
-            })
-            minimumWidth = (48 * dp).toInt()
-            minimumHeight = (48 * dp).toInt()
-            setOnClickListener {
-                closeBanner(prefs(this@LoginActivity))
-                checkSignIn()
-            }
-        })
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putBoolean("browsing", browsing)
+    }
+
+    // In Browse, back goes through the pages, then to the Remote.
+    @Deprecated("Activity's back, still called while the app does not opt into predictive back")
+    override fun onBackPressed() {
+        if (!browsing) super.onBackPressed() else if (web.canGoBack()) web.goBack() else open(false)
     }
 
     // SAPISID is the cookie Google sets on sign-in (as in MediaService). On sign-in: toast, and the car reloads signed in.
@@ -264,15 +247,12 @@ class LoginActivity : Activity() {
         val signedIn = "SAPISID=" in CookieManager.getInstance().getCookie("https://m.youtube.com").orEmpty()
         val p = prefs(this)
         if (signInChanged(p, signedIn)) {
-            android.widget.Toast.makeText(this, R.string.signed_in_toast, android.widget.Toast.LENGTH_LONG).show()
+            toast(R.string.signed_in_toast)
             carLink?.reload()
         }
-        val install = installWarningNow()
-        installBanner?.visibility = if (install) View.VISIBLE else View.GONE
-        // One banner at a time: a wrong install keeps the car from working, signing in does not.
-        banner?.visibility = if (!install && bannerShown(signedIn, bannerClosed(p))) View.VISIBLE else View.GONE
-        // The car notification needs this (Android 13+); asked once, right after the warning it serves shows.
-        if (install && android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("notifAsked", false) &&
+        signIn.visibility = if (bannerShown(signedIn, bannerClosed(p))) View.VISIBLE else View.GONE
+        // The car's wrong-install notification needs this (Android 13+); asked once, when the warning it serves shows.
+        if (installWarningNow() && android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("notifAsked", false) &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             p.edit().putBoolean("notifAsked", true).apply()
@@ -281,53 +261,8 @@ class LoginActivity : Activity() {
     }
 
     override fun onDestroy() {
-        bar?.release()
         client?.release()
-        web?.destroy() // e.g. on rotation: the old page must not keep loading in the background
+        web.destroy() // e.g. on rotation: the old page must not keep loading in the background
         super.onDestroy()
     }
-
-    override fun onPause() {
-        super.onPause()
-        CookieManager.getInstance().flush()
-    }
-
-    // Settings live here, on the phone, so they're not fiddled with while driving.
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // The gear is white; tint it to the action bar's icon color so it shows in light mode too.
-        val tint = obtainStyledAttributes(intArrayOf(android.R.attr.colorControlNormal)).run {
-            getColorStateList(0).also { recycle() }
-        }
-        // The car's map, and YouTube Music or back to YouTube: what is tapped on either plays in the car.
-        menu.add(0, MAP, 0, R.string.map_title)
-            .setIcon(getDrawable(R.drawable.ic_map)!!.mutate().apply { setTintList(tint) })
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        menu.add(0, MUSIC, 0, R.string.youtube_music)
-            .setIcon(getDrawable(R.drawable.ic_headphones)!!.mutate().apply { setTintList(tint) })
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        // Downloads in sight, at the gear's start side (spec phone-download-button); its title is the long-press label.
-        menu.add(0, DOWNLOADS, 0, R.string.dl_title)
-            .setIcon(getDrawable(R.drawable.ic_download)!!.mutate().apply { setTintList(tint) })
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        menu.add(R.string.settings)
-            .setIcon(getDrawable(R.drawable.ic_settings)!!.mutate().apply { setTintList(tint) })
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == MUSIC) {
-            web?.let { it.loadUrl(if (isMusicUrl(it.url)) "https://m.youtube.com" else MUSIC_HOME) }
-            return true
-        }
-        val screen = when (item.itemId) {
-            DOWNLOADS -> DownloadsActivity::class.java
-            MAP -> MapRemoteActivity::class.java
-            else -> SettingsActivity::class.java
-        }
-        startActivity(Intent(this, screen))
-        return true
-    }
-
-    private companion object { const val DOWNLOADS = 1; const val MAP = 2; const val MUSIC = 3 }
 }

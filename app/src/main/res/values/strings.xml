@@ -195,4 +195,26 @@
     <string name="map_saved" translatable="false">Route saved: it opens with Autodroid in the car</string>
     <string name="lyrics_lrclib" translatable="false">Find missing timings on LRCLIB</string>
     <string name="lyrics_lrclib_summary" translatable="false">When YouTube Music has no timed lyrics, sends the song and artist name to lrclib.net, a free third-party service</string>
+    <string name="app_title" translatable="false">Autodroid</string>
+    <string name="tab_remote" translatable="false">Remote</string>
+    <string name="tab_browse" translatable="false">Browse</string>
+    <string name="car_on" translatable="false">Car connected</string>
+    <string name="car_off" translatable="false">Car not connected</string>
+    <string name="idle_title" translatable="false">Nothing playing</string>
+    <string name="idle_text" translatable="false">Pick a video or song and it starts on the car screen.</string>
+    <string name="no_car_title" translatable="false">Videos play only in the car</string>
+    <string name="no_car_text" translatable="false">Open Autodroid on Android Auto.</string>
+    <string name="player_title" translatable="false">Playing in the car</string>
+    <string name="quality_short" translatable="false">Quality</string>
+    <string name="aspect_short" translatable="false">Aspect</string>
+    <string name="map_show_short" translatable="false">Show in car</string>
+    <string name="map_clear" translatable="false">Clear</string>
+    <string name="map_zoom_in" translatable="false">Zoom in</string>
+    <string name="map_zoom_out" translatable="false">Zoom out</string>
+    <string name="group_map_short" translatable="false">Maps beside the video</string>
+    <string name="setting_off" translatable="false">Off</string>
+    <string name="lrclib_on" translatable="false">LRCLIB on</string>
+    <string name="lrclib_off" translatable="false">LRCLIB off</string>
+    <string name="wifi_only_on" translatable="false">Wi-Fi only</string>
+    <string name="wifi_only_off" translatable="false">Any network</string>
 </resources>

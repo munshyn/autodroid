@@ -13,8 +13,8 @@ android {
         applicationId = "com.husny.autodroid"
         minSdk = 29
         targetSdk = 35
-        versionCode = 22
-        versionName = "2.2.0"
+        versionCode = 23
+        versionName = "2.3.0"
     }
 
     // Release key (kept out of git). Same key every time, so updates install over the old version.

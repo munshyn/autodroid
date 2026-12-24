@@ -87,19 +87,9 @@ internal val PHONE_GROUPS = listOf(
     R.string.group_playback to listOf("quality", "speed", "aspect", "captions", "fullscreen", "autoplay"),
     R.string.group_ads to listOf("skipAds", "sponsorBlock"),
     R.string.group_car to listOf("audioWhileMoving", "background", "navOverlay", "home", "resumeOnReconnect", "textZoom"),
-    R.string.group_downloads to listOf("wifiOnly"),
     R.string.group_map to listOf("mapLook", "mapSide", "mapSize", "mapTraffic"),
     R.string.youtube_music to listOf("lyricsLrclib"),
-)
-// Phone settings row icon per setting key.
-internal val SETTING_ICONS = mapOf(
-    "quality" to R.drawable.ic_high_quality, "speed" to R.drawable.ic_speed, "aspect" to R.drawable.ic_aspect_ratio,
-    "captions" to R.drawable.ic_closed_caption, "fullscreen" to R.drawable.ic_fullscreen, "autoplay" to R.drawable.ic_skip_next, "skipAds" to R.drawable.ic_block,
-    "sponsorBlock" to R.drawable.ic_fast_forward, "audioWhileMoving" to R.drawable.ic_headphones,
-    "background" to R.drawable.ic_picture_in_picture_alt, "home" to R.drawable.ic_home, "textZoom" to R.drawable.ic_format_size,
-    "navOverlay" to R.drawable.ic_navigation, "resumeOnReconnect" to R.drawable.ic_history,
-    "wifiOnly" to R.drawable.ic_download, "mapLook" to R.drawable.ic_map, "mapSide" to R.drawable.ic_picture_in_picture_alt,
-    "mapSize" to R.drawable.ic_aspect_ratio, "mapTraffic" to R.drawable.ic_navigation, "lyricsLrclib" to R.drawable.ic_lyrics,
+    R.string.group_downloads to listOf("wifiOnly"),
 )
 // Summary shown under each phone switch: what it does, in the driver's words.
 internal val SWITCH_SUMMARIES = mapOf(

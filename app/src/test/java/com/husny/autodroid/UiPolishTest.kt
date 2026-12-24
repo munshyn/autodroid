@@ -66,29 +66,12 @@ class UiPolishTest {
                 // No carro: Só áudio, Tocar com outro app na tela, Página inicial, Continuar vídeo ao reconectar, Tamanho do texto
                 R.string.group_car to listOf("audioWhileMoving", "background", "navOverlay", "home", "resumeOnReconnect", "textZoom"),
                 // Downloads: Baixar só no Wi-Fi (spec phone-download)
-                R.string.group_downloads to listOf("wifiOnly"),
                 R.string.group_map to listOf("mapLook", "mapSide", "mapSize", "mapTraffic"),
                 R.string.youtube_music to listOf("lyricsLrclib"),
+                R.string.group_downloads to listOf("wifiOnly"),
             ),
             PHONE_GROUPS,
         )
-    }
-
-    @Test
-    fun `PSET-02 every phone setting has its icon`() {
-        val expected = mapOf(
-            "quality" to R.drawable.ic_high_quality, "speed" to R.drawable.ic_speed, "aspect" to R.drawable.ic_aspect_ratio,
-            "captions" to R.drawable.ic_closed_caption, "fullscreen" to R.drawable.ic_fullscreen, "skipAds" to R.drawable.ic_block,
-            "sponsorBlock" to R.drawable.ic_fast_forward, "audioWhileMoving" to R.drawable.ic_headphones,
-            "background" to R.drawable.ic_picture_in_picture_alt, "home" to R.drawable.ic_home,
-            "textZoom" to R.drawable.ic_format_size, "navOverlay" to R.drawable.ic_navigation,
-            "resumeOnReconnect" to R.drawable.ic_history, "autoplay" to R.drawable.ic_skip_next,
-            "wifiOnly" to R.drawable.ic_download,
-            "mapLook" to R.drawable.ic_map, "mapSide" to R.drawable.ic_picture_in_picture_alt, "mapSize" to R.drawable.ic_aspect_ratio,
-            "mapTraffic" to R.drawable.ic_navigation, "lyricsLrclib" to R.drawable.ic_lyrics,
-        )
-        PHONE_GROUPS.flatMap { it.second }.forEach { key -> assertEquals(key, expected[key], SETTING_ICONS[key]) }
-        assertEquals(expected.keys, PHONE_GROUPS.flatMap { it.second }.toSet())
     }
 
     @Test

@@ -37,10 +37,9 @@ class PhoneDownloadTest {
         assertEquals(R.string.flag_wifi_only, flag.title)
         assertFalse(flag.default)
         val groups = PHONE_GROUPS.map { it.first }
-        assertEquals(groups.indexOf(R.string.group_car) + 1, groups.indexOf(R.string.group_downloads))
+        assertTrue(groups.indexOf(R.string.group_car) < groups.indexOf(R.string.group_downloads))
         assertEquals(listOf("wifiOnly"), PHONE_GROUPS.single { it.first == R.string.group_downloads }.second)
         assertEquals(R.string.summary_wifi_only, SWITCH_SUMMARIES["wifiOnly"])
-        assertTrue("wifiOnly" in SETTING_ICONS)
     }
 
     @Test

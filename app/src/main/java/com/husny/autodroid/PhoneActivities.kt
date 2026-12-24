@@ -88,92 +88,75 @@ class DownloadShareActivity : Activity() {
     }
 }
 
-/**
- * Phone settings screen, same values as the car's SettingsScreen. Framework preferences (deprecated
- * but built in) keep it native-looking without pulling in AppCompat/androidx.preference.
- */
-@Suppress("DEPRECATION")
+/** A setting group's current values in one line, under its name in Settings. */
+internal fun groupSummary(group: Int, prefs: android.content.SharedPreferences, str: (Int) -> String): String {
+    fun value(c: Choice) = str(c.options.getValue(choice(prefs, c)))
+    fun on(key: String) = flag(prefs, key)
+    return when (group) {
+        R.string.group_playback -> listOf(value(QUALITY).substringBefore(" ("), value(SPEED), value(ASPECT)).joinToString(" \u00b7 ")
+        R.string.group_ads -> listOf("skipAds", "sponsorBlock").filter(::on).map { k -> str(FLAGS.first { it.key == k }.title).substringBefore(" (") }
+            .ifEmpty { listOf(str(R.string.setting_off)) }.joinToString(" \u00b7 ")
+        R.string.group_car -> value(HOME_PAGE) + " \u00b7 " + str(R.string.text_size_title) + " " + value(TEXT_ZOOM)
+        R.string.group_map -> listOf(MAP_LOOK, MAP_SIDE, MAP_SIZE).joinToString(" \u00b7 ", transform = ::value)
+        R.string.youtube_music -> str(if (on("lyricsLrclib")) R.string.lrclib_on else R.string.lrclib_off)
+        else -> str(if (on("wifiOnly")) R.string.wifi_only_on else R.string.wifi_only_off)
+    }
+}
+
+/** Phone settings: the groups with their current values, and each group on a screen of its own ([GROUP]). */
 class SettingsActivity : Activity() {
+    private val group by lazy { intent.getIntExtra(GROUP, -1) }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) =
         locationAnswered()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setTitle(R.string.settings)
-        actionBar?.setDisplayHomeAsUpEnabled(true)
-        if (savedInstanceState == null) {
-            fragmentManager.beginTransaction().replace(android.R.id.content, Prefs()).commit()
+    // Rebuilt on every return: a group may have changed, or notification access been given in Android's own screen.
+    override fun onResume() {
+        super.onResume()
+        val (title, keys) = PHONE_GROUPS.getOrNull(group) ?: return phoneScreen(R.string.settings, groups())
+        phoneScreen(if (title == R.string.group_map) R.string.group_map_short else title, column().apply {
+            keys.forEach { key ->
+                val c = CHOICES.find { it.key == key }
+                addView(if (c == null) switchRow(FLAGS.first { it.key == key }) else if (c in listOf(MAP_LOOK, MAP_SIDE, MAP_SIZE)) segmentsRow(c) else choiceRow(c))
+            }
+        })
+    }
+
+    private fun groups() = column().apply {
+        PHONE_GROUPS.forEachIndexed { i, (title, _) ->
+            addView(settingRow(getString(title), groupSummary(title, prefs(context), ::getString), icon(R.drawable.p_right, 20, INK2)).apply {
+                setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java).putExtra(GROUP, i)) }
+            })
+            addView(divider())
         }
     }
 
-    override fun onNavigateUp(): Boolean {
-        finish()
-        return true
+    private fun settingRow(title: CharSequence, text: CharSequence?, end: android.view.View, value: CharSequence? = null) = row(
+        column(label(title), text?.let { label(it, 14f, INK2, Face.LIGHT).sized(-1, -2, top = 4) }).sized(0, -2, 1f),
+        value?.let { label(it, 18f, INK2, Face.NUMBER).sized(-2, -2, start = 12) }, end.apply { (layoutParams as? android.widget.LinearLayout.LayoutParams ?: android.widget.LinearLayout.LayoutParams(-2, -2)).let { it.marginStart = 12.px; layoutParams = it } },
+    ).pad(16, 10).apply { minimumHeight = 72.px; background = pressable(null, 0) }
+
+    private fun switchRow(f: Flag): android.view.View {
+        // On-screen navigation reads off without the notification access it needs, and turning it on asks for that.
+        val on = flag(this, f.key).let { if (f.key == "navOverlay") navSwitchShown(it, navAccess()) else it }
+        val switch = toggle(on, getString(f.title)) { v ->
+            setFlag(this, f.key, v)
+            if (v && f.key == "audioWhileMoving") requestLocation()
+            if (v && f.key == "navOverlay" && !navAccess()) startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        return column(settingRow(getString(f.title), getString(SWITCH_SUMMARIES.getValue(f.key)), switch).apply { setOnClickListener { switch.toggle() } }, divider())
     }
 
-    class Prefs : android.preference.PreferenceFragment() {
-        override fun onCreate(savedInstanceState: Bundle?) {
-            super.onCreate(savedInstanceState)
-            preferenceManager.sharedPreferencesName = PREFS_FILE // same file prefs() uses
-            val ctx = activity
-            val screen = preferenceManager.createPreferenceScreen(ctx)
-            preferenceScreen = screen
-            fun category(title: Int) = android.preference.PreferenceCategory(ctx).also {
-                it.setTitle(title)
-                screen.addPreference(it)
+    private fun choiceRow(c: Choice): android.view.View {
+        val keys = c.options.keys.toList()
+        return column(settingRow(getString(c.title), null, icon(R.drawable.p_right, 20, INK2), label(c, choice(this, c)).substringBefore(" (")).apply {
+            setOnClickListener {
+                choose(getString(c.title), c.options.values.map(::getString), keys.indexOf(choice(context, c))) { setChoice(context, c, keys[it]); onResume() }
             }
-            fun list(c: Choice) = android.preference.ListPreference(ctx).apply {
-                key = c.key
-                setTitle(c.title)
-                setDialogTitle(c.title)
-                entries = c.options.values.map { ctx.getString(it) }.toTypedArray()
-                entryValues = c.options.keys.toTypedArray()
-                setDefaultValue(c.default)
-                value = choice(ctx, c) // also drops stale values to the default
-                summary = "%s" // shows the chosen option
-            }
-            fun switch(f: Flag) = android.preference.SwitchPreference(ctx).apply {
-                key = f.key
-                setTitle(f.title)
-                setDefaultValue(f.default)
-                // Turning audio-only on asks for the GPS speed it runs on (see YoutubeScreen.listenSpeed).
-                if (f.key == "audioWhileMoving") setOnPreferenceChangeListener { _, on ->
-                    if (on == true) ctx.requestLocation()
-                    true
-                }
-                // On-screen navigation reads Waze's and Maps' notifications (on by default). Turning it on without access
-                // keeps it on and opens the grant; turning it off always works (see onResume for the switch's state).
-                if (f.key == "navOverlay") setOnPreferenceChangeListener { _, on ->
-                    if (on == true && !ctx.navAccess()) ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    true
-                }
-            }
-            // Icons are white; tint them to the theme's icon color so they show in light mode too.
-
-            val tint = ctx.obtainStyledAttributes(intArrayOf(android.R.attr.colorControlNormal)).run {
-                getColorStateList(0).also { recycle() }
-            }
-            PHONE_GROUPS.forEach { (title, keys) ->
-                category(title).apply {
-                    keys.forEach { key ->
-                        val c = CHOICES.find { it.key == key }
-                        val p = if (c != null) list(c) else switch(FLAGS.first { it.key == key }).apply {
-                            setSummary(SWITCH_SUMMARIES.getValue(key))
-                        }
-                        p.icon = ctx.getDrawable(SETTING_ICONS.getValue(key))!!.mutate().apply { setTintList(tint) }
-                        p.isSingleLineTitle = false // long titles wrap on narrow screens and large fonts instead of "..."
-                        addPreference(p)
-                    }
-                }
-            }
-        }
-
-        // The switch shows whether on-screen navigation works: on by default, but without notification access it reads
-        // off, and turning it on asks for the access. Back from Android's access screen, access granted keeps it on.
-        override fun onResume() {
-            super.onResume()
-            val p = findPreference("navOverlay") as? android.preference.SwitchPreference ?: return
-            p.isChecked = navSwitchShown(flag(activity, "navOverlay"), activity.navAccess())
-        }
+        }, divider())
     }
+
+    private fun segmentsRow(c: Choice) = column(label(getString(c.title), 14f, INK2), choiceSegments(this, c).sized(-1, 56, top = 8)).pad(16, 10)
+
+    internal companion object { const val GROUP = "group" }
 }

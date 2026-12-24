@@ -75,10 +75,21 @@ class MusicMapTest {
         assertTrue(pageLyrics("[]").isEmpty() && pageLyrics("nonsense").isEmpty())
     }
 
-    /** 2.0.0 wrote the phone's settings to a file nothing else read. */
     @Test
-    fun `the phone settings screen writes the file the app reads`() {
-        val src = java.io.File("src/main/java/com/husny/autodroid/PhoneActivities.kt").readText()
-        assertTrue("sharedPreferencesName = PREFS_FILE" in src)
+    fun `settings groups show their current values`() {
+        val prefs = MemoryPrefs()
+        val names = mapOf(
+            R.string.quality_360 to "360p", R.string.speed_normal to "Normal", R.string.aspect_fill to "Fill", R.string.map_dark to "Dark",
+            R.string.map_left to "Left", R.string.map_medium to "Medium", R.string.map_right to "Right", R.string.flag_skip_ads to "Block ads",
+            R.string.flag_sponsor_block to "Skip sponsors", R.string.setting_off to "Off", R.string.wifi_only_off to "Any network",
+        )
+        fun line(group: Int) = groupSummary(group, prefs) { names.getValue(it) }
+        assertEquals("360p \u00b7 Normal \u00b7 Fill", line(R.string.group_playback))
+        assertEquals("Block ads \u00b7 Skip sponsors", line(R.string.group_ads))
+        assertEquals("Dark \u00b7 Left \u00b7 Medium", line(R.string.group_map))
+        assertEquals("Any network", line(R.string.group_downloads))
+        prefs.map["mapSide"] = "right"; prefs.map["skipAds"] = false; prefs.map["sponsorBlock"] = false
+        assertEquals("Dark \u00b7 Right \u00b7 Medium", line(R.string.group_map))
+        assertEquals("Off", line(R.string.group_ads))
     }
 }
