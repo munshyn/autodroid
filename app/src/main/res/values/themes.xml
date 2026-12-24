@@ -1,7 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Autodroid" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/autodroid_bg</item>
-        <item name="android:statusBarColor">@color/autodroid_bg</item>
-        <item name="android:navigationBarColor">@color/autodroid_bg</item>
-    </style>
+    <!-- Always dark, whatever the phone's theme: WebViews then ask YouTube for its dark theme
+         (prefers-color-scheme follows the theme's isLightTheme). Shared items go in Base.AppTheme, which AppTheme
+         extends here and in values-v35 (Android 15+ adds the edge-to-edge opt-out there). -->
+    <style name="Base.AppTheme" parent="@android:style/Theme.DeviceDefault" />
+    <style name="AppTheme" parent="Base.AppTheme" />
 </resources>

@@ -3,19 +3,19 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
-    namespace = "com.husny.autodroid"
+    // The code comes from github.com/begati/yt-auto; its package name is kept so upstream fixes merge easily.
+    namespace = "dev.begati.youtubeauto"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "com.husny.autodroid"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.2.0"
+        versionCode = 20
+        versionName = "2.0.0"
     }
 
     // Release key (kept out of git). Same key every time, so updates install over the old version.
@@ -33,48 +33,28 @@ android {
             }
         }
     }
-
     buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
+        release { signingConfig = signingConfigs.getByName("release") }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // NewPipeExtractor uses java.nio and java.time APIs that only exist from API 33/26 (minSdk is 29).
+        isCoreLibraryDesugaringEnabled = true
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    buildFeatures {
-        compose = true
-    }
+    kotlinOptions { jvmTarget = "17" }
+    androidResources { generateLocaleConfig = true }
 }
 
 dependencies {
-    // Android Auto (Car App Library) - free, open source
-    implementation("androidx.car.app:app:1.7.0")
-    // Car speed on Android Auto (for parked-only video)
-    implementation("androidx.car.app:app-projected:1.7.0")
-
-    // Core + lifecycle
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.savedstate:savedstate-ktx:1.2.1")
-    implementation("androidx.activity:activity-compose:1.9.3")
-
-    // Jetpack Compose (used for both the phone screen and the car screen)
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.car.app:app:1.4.0")
+    // Document-start script (ad data stripped before the page reads it).
+    implementation("androidx.webkit:webkit:1.12.1")
+    // Finds the video and audio links of a download (GPL-3.0, so the app is GPL-3.0 too).
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    testImplementation("junit:junit:4.13.2")
+    // android.jar's org.json is a throwing stub on the JVM; the real one runs the feed parser in tests.
+    testImplementation("org.json:json:20240303")
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 15+ forces edge-to-edge: the opt-out keeps content below the action bar instead of under it. It is ignored
+         once targetSdk reaches 36; then pad android.R.id.content with the system bar + action bar insets instead.
+         Everything else comes from Base.AppTheme (values/themes.xml). -->
+    <style name="AppTheme" parent="Base.AppTheme">
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>
