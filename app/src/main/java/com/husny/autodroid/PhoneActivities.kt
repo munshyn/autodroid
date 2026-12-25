@@ -1,164 +1,142 @@
 package com.husny.autodroid
 
+import android.Manifest
 import android.app.Activity
+import android.app.SearchManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.session.MediaController
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.Toast
+import kotlin.concurrent.thread
 
-// GPS speed for the car's audio-only cover (see YoutubeScreen.listenSpeed); only the phone can show the prompt.
-// A grant (from requestLocation) tells a running car screen to start the GPS it could not start before.
-internal fun Activity.locationAnswered() {
-    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-        prefs(this).edit().putLong("locationGrantedAt", System.currentTimeMillis()).apply()
-        carLink?.shownMap?.locationAllowed()
-    }
+internal fun Context.toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+/** The car's buttons, as the media card has them. */
+internal fun Context.car(): MediaController.TransportControls = MediaController(this, Car.session(this).sessionToken).transportControls
+
+/** What Share > Autodroid gets: a link, or files. */
+internal fun Intent.files(): List<Uri> {
+    @Suppress("DEPRECATION")
+    val shared = if (action == Intent.ACTION_SEND_MULTIPLE) getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) else getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let(::listOf)
+    return shared.orEmpty()
 }
 
-internal fun Activity.requestLocation() {
-    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-        requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION), 1)
-}
-
-// Voice search from the phone's assistant ("Ok Google, play X on Autodroid", spec voice-lint): the text the media session
-// searches, "" for a request with none (the session then resumes the video).
-internal fun voiceQuery(query: String?) = query?.trim().orEmpty()
+/** What the car is to play for a shared [text]: a song keeps its place on YouTube Music, any other website opens as it is. Null: no link in it. */
+internal fun wanted(text: String?): String? = Links.shared(text)?.let { if ("//music.youtube.com" in text!!) Links.SONG + it else it } ?: Links.sharedSite(text)?.let { Links.SITE + it }
 
 /**
- * Share target: a YouTube link shared from any app (the YouTube app's Share > Autodroid) plays in the car, or waits
- * for the car screen like a video tapped in the phone remote. Also the voice search entry (MEDIA_PLAY_FROM_SEARCH):
- * the query goes to the media session, which plays the first result in the car or keeps it for the car screen
- * (searchToPlay). No UI of its own: a toast, then gone.
+ * Share > Autodroid: plays a YouTube link, opens a website, or shows photos and videos of the phone, in the car; without one connected they wait for it. The phone's
+ * assistant comes here too, with something to look for.
  */
 class ShareActivity : Activity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (intent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-            val query = voiceQuery(intent.getStringExtra(android.app.SearchManager.QUERY))
-            MediaController(this, mediaSession(this).sessionToken).transportControls.playFromSearch(query, intent.extras)
-            // A blank request only resumes a video already in the car: nothing is kept for later. The search runs after
-            // this (searchToPlay) and may end on the results page, so the toast says searching, not playing.
-            val msg = if (carPlaying()) R.string.voice_sent else if (query.isNotEmpty()) R.string.voice_saved else null
-            msg?.let { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show() }
-            return finish()
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val files = intent.files()
+        when {
+            intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> look(intent.getStringExtra(SearchManager.QUERY).orEmpty().trim())
+            files.isNotEmpty() -> return show(files)
+            else -> play(wanted(intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString))
         }
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString
-        // A place shared from Google Maps: its route on the car's map.
-        sharedPlace(text)?.let {
-            sendPlace(this, it)
-            android.widget.Toast.makeText(this, if (carPlaying()) R.string.map_sent else R.string.map_saved, android.widget.Toast.LENGTH_LONG).show()
-            return finish()
-        }
-        // A song shared from YouTube Music opens there in the car, with its lyrics.
-        val id = sharedVideoId(text)?.let { if ("music.youtube.com" in text.orEmpty()) MUSIC_PREFIX + it else it }
-        val msg = when {
-            id == null -> R.string.share_no_video
-            carPlaying() -> R.string.video_sent
-            else -> R.string.video_saved
-        }
-        if (id != null) MediaController(this, mediaSession(this).sessionToken).transportControls.playFromMediaId(id, null)
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
         finish()
+    }
+
+    private fun look(words: String) {
+        car().playFromSearch(words, null)
+        if (Car.open) toast(R.string.searching_in_car) else if (words.isNotEmpty()) toast(R.string.search_waits)
+    }
+
+    private fun play(what: String?) {
+        what ?: return toast(R.string.no_link)
+        toast(if (Car.ready(what.startsWith(Links.SONG))) R.string.sent else R.string.waiting)
+        car().playFromMediaId(what, null)
+    }
+
+    // The app may only open them as long as this activity is there.
+    private fun show(files: List<Uri>) {
+        thread {
+            val first = Gallery.take(applicationContext, files)
+            runOnUiThread {
+                if (first == null) toast(R.string.cannot_show) else play(Links.SAVED + first)
+                finish()
+            }
+        }
     }
 }
 
-/** The toast after asking to download [id] (null: the link had no video); [enqueued] false: already in the list. */
-internal fun shareDownloadMessage(id: String?, enqueued: Boolean) = when {
-    id == null -> R.string.dl_not_video
-    enqueued -> R.string.dl_started
-    else -> R.string.dl_already
-}
-
-/** Share > "Baixar no Autodroid": the list with the shared video queued (unchanged without one) and the toast. */
-internal fun shareDownload(list: List<Download>, text: String?, now: Long): Pair<List<Download>, Int> {
-    val id = sharedVideoId(text) ?: return list to shareDownloadMessage(null, false)
-    val (after, enqueued) = enqueue(list, id, now)
-    return after to shareDownloadMessage(id, enqueued)
-}
-
-/** Share target "Baixar no Autodroid" (spec offline-download): queues the shared video and starts the download. No UI. */
+/** Share > Download in Autodroid. */
 class DownloadShareActivity : Activity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        var msg = 0
-        updateDownloads(this) { list ->
-            shareDownload(list, intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString, System.currentTimeMillis())
-                .also { msg = it.second }.first
-        }
-        startDownloads(this)
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        toast(Shelf.ask(this, Links.shared(intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.dataString)).text)
         finish()
     }
 }
 
-/** A setting group's current values in one line, under its name in Settings. */
-internal fun groupSummary(group: Int, prefs: android.content.SharedPreferences, str: (Int) -> String): String {
-    fun value(c: Choice) = str(c.options.getValue(choice(prefs, c)))
-    fun on(key: String) = flag(prefs, key)
+/** The phone's GPS tells whether the car drives. Only the phone can ask the user for it. */
+internal fun Activity.askLocation() {
+    if (!mayLocate()) requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+}
+
+private fun Activity.mayLocate() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+/** After the user's answer: a car screen that waits for it looks at this. */
+internal fun Activity.locationAnswered() { if (mayLocate()) Settings.store(this).edit().putLong("locationGrantedAt", System.currentTimeMillis()).apply() }
+
+/** The settings of a group in a few words. */
+internal fun summary(ctx: Context, group: Int): String {
+    fun now(c: Choice) = c.name(ctx, Settings.pick(ctx, c)).substringBefore(" (")
+    fun either(key: String, on: Int, off: Int) = ctx.getString(if (Settings.on(ctx, key)) on else off)
     return when (group) {
-        R.string.group_playback -> listOf(value(QUALITY).substringBefore(" ("), value(SPEED), value(ASPECT)).joinToString(" \u00b7 ")
-        R.string.group_ads -> listOf("skipAds", "sponsorBlock").filter(::on).map { k -> str(FLAGS.first { it.key == k }.title).substringBefore(" (") }
-            .ifEmpty { listOf(str(R.string.setting_off)) }.joinToString(" \u00b7 ")
-        R.string.group_car -> value(HOME_PAGE) + " \u00b7 " + str(R.string.text_size_title) + " " + value(TEXT_ZOOM)
-        R.string.group_map -> listOf(MAP_LOOK, MAP_SIDE, MAP_SIZE).joinToString(" \u00b7 ", transform = ::value)
-        R.string.youtube_music -> str(if (on("lyricsLrclib")) R.string.lrclib_on else R.string.lrclib_off)
-        else -> str(if (on("wifiOnly")) R.string.wifi_only_on else R.string.wifi_only_off)
+        R.string.group_playback -> listOf(Settings.QUALITY, Settings.SPEED, Settings.ASPECT).joinToString(DOT, transform = ::now)
+        R.string.group_ads -> listOf("skipAds", "sponsorBlock").filter { Settings.on(ctx, it) }.joinToString(DOT) { ctx.getString(Settings.switch(it).title).substringBefore(" (") }.ifEmpty { ctx.getString(R.string.setting_off) }
+        R.string.group_car -> now(Settings.HOME) + DOT + ctx.getString(R.string.text_size) + " " + now(Settings.TEXT)
+        R.string.youtube_music -> either("lyricsLrclib", R.string.lrclib_on, R.string.lrclib_off)
+        else -> either("wifiOnly", R.string.wifi_only_on, R.string.wifi_only_off)
     }
 }
 
-/** Phone settings: the groups with their current values, and each group on a screen of its own ([GROUP]). */
+internal const val DOT = " · "
+
+/** The groups of settings, and each of them on a screen of its own. */
 class SettingsActivity : Activity() {
-    private val group by lazy { intent.getIntExtra(GROUP, -1) }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) =
-        locationAnswered()
-
-    // Rebuilt on every return: a group may have changed, or notification access been given in Android's own screen.
+    // Again at every return: a group may have changed, or the user comes from Android's own settings.
     override fun onResume() {
         super.onResume()
-        val (title, keys) = PHONE_GROUPS.getOrNull(group) ?: return phoneScreen(R.string.settings, groups())
-        phoneScreen(if (title == R.string.group_map) R.string.group_map_short else title, column().apply {
-            keys.forEach { key ->
-                val c = CHOICES.find { it.key == key }
-                addView(if (c == null) switchRow(FLAGS.first { it.key == key }) else if (c in listOf(MAP_LOOK, MAP_SIDE, MAP_SIZE)) segmentsRow(c) else choiceRow(c))
-            }
-        })
+        val group = Settings.GROUPS.getOrNull(intent.getIntExtra(GROUP, -1))
+        if (group == null) phoneScreen(R.string.settings, column(*Settings.GROUPS.mapIndexed { i, (name, _) -> line(getString(name), summary(this, name)) { startActivity(Intent(this, javaClass).putExtra(GROUP, i)) } }.toTypedArray()))
+        else phoneScreen(group.first, column(*group.second.map { key -> Settings.choice(key)?.let(::choice) ?: switch(Settings.switch(key)) }.toTypedArray()))
     }
 
-    private fun groups() = column().apply {
-        PHONE_GROUPS.forEachIndexed { i, (title, _) ->
-            addView(settingRow(getString(title), groupSummary(title, prefs(context), ::getString), icon(R.drawable.p_right, 20, INK2)).apply {
-                setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java).putExtra(GROUP, i)) }
-            })
-            addView(divider())
+    override fun onRequestPermissionsResult(code: Int, asked: Array<out String>, answers: IntArray) = locationAnswered()
+
+    private fun line(title: String, about: String?, value: String? = null, end: View = icon(R.drawable.p_right, 20, INK2), act: () -> Unit): View {
+        val words = column(label(title), about?.let { label(it, 14f, INK2, Face.LIGHT).sized(-1, -2, top = 4) })
+        (end.layoutParams as? LinearLayout.LayoutParams ?: LinearLayout.LayoutParams(-2, -2)).let { it.marginStart = 12.px; end.layoutParams = it }
+        val line = row(words.sized(0, -2, 1f), value?.let { label(it, 18f, INK2, Face.NUMBER).sized(-2, -2, start = 12) }, end).pad(16, 10)
+        line.minimumHeight = 72.px
+        line.background = pressable(null, 0)
+        line.setOnClickListener { act() }
+        return column(line, divider())
+    }
+
+    private fun choice(c: Choice) = line(getString(c.title), null, chosen(c)) { choose(c, ::onResume) }
+
+    private fun switch(s: Switch): View {
+        // Without Android's permission it does nothing, so it reads off.
+        val turns = s.key == "navOverlay"
+        val toggle = toggle(Settings.on(this, s.key) && (!turns || Turns.allowed(this)), getString(s.title)) { on ->
+            Settings.set(this, s.key, on)
+            if (on && s.key == "audioWhileMoving") askLocation()
+            if (on && turns && !Turns.allowed(this)) startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        return line(getString(s.title), getString(s.about), end = toggle) { toggle.toggle() }
     }
 
-    private fun settingRow(title: CharSequence, text: CharSequence?, end: android.view.View, value: CharSequence? = null) = row(
-        column(label(title), text?.let { label(it, 14f, INK2, Face.LIGHT).sized(-1, -2, top = 4) }).sized(0, -2, 1f),
-        value?.let { label(it, 18f, INK2, Face.NUMBER).sized(-2, -2, start = 12) }, end.apply { (layoutParams as? android.widget.LinearLayout.LayoutParams ?: android.widget.LinearLayout.LayoutParams(-2, -2)).let { it.marginStart = 12.px; layoutParams = it } },
-    ).pad(16, 10).apply { minimumHeight = 72.px; background = pressable(null, 0) }
-
-    private fun switchRow(f: Flag): android.view.View {
-        // On-screen navigation reads off without the notification access it needs, and turning it on asks for that.
-        val on = flag(this, f.key).let { if (f.key == "navOverlay") navSwitchShown(it, navAccess()) else it }
-        val switch = toggle(on, getString(f.title)) { v ->
-            setFlag(this, f.key, v)
-            if (v && f.key == "audioWhileMoving") requestLocation()
-            if (v && f.key == "navOverlay" && !navAccess()) startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
-        return column(settingRow(getString(f.title), getString(SWITCH_SUMMARIES.getValue(f.key)), switch).apply { setOnClickListener { switch.toggle() } }, divider())
-    }
-
-    private fun choiceRow(c: Choice): android.view.View {
-        val keys = c.options.keys.toList()
-        return column(settingRow(getString(c.title), null, icon(R.drawable.p_right, 20, INK2), label(c, choice(this, c)).substringBefore(" (")).apply {
-            setOnClickListener {
-                choose(getString(c.title), c.options.values.map(::getString), keys.indexOf(choice(context, c))) { setChoice(context, c, keys[it]); onResume() }
-            }
-        }, divider())
-    }
-
-    private fun segmentsRow(c: Choice) = column(label(getString(c.title), 14f, INK2), choiceSegments(this, c).sized(-1, 56, top = 8)).pad(16, 10)
-
-    internal companion object { const val GROUP = "group" }
+    private companion object { const val GROUP = "group" }
 }

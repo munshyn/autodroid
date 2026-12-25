@@ -11,60 +11,75 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.webkit.WebView
+import androidx.car.app.CarContext
+import androidx.car.app.OnDoneCallback
+import androidx.car.app.ScreenManager
 import androidx.car.app.SurfaceContainer
-import androidx.car.app.model.Action
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.testing.TestCarContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 
 /**
- * Debug only: the car screen without a car, drawn on this activity's surface; taps and drags go to it as the host's.
- * adb: `am start -n com.husny.autodroid/com.husny.autodroid.LabActivity --es url <page>`, then `--es act map:1` presses
- * the side strip's second button (`top:0` the top strip's first) and `--es to "Senai Airport"` asks the map for a route.
+ * Debug only: the car's screen on the phone, for a computer to press (adb): `--es url <page>` starts it, `--es act map:1` presses the second
+ * button at the side (`top:0` the first one above), `--es area 468,372` puts another app beside it.
  */
 class LabActivity : Activity() {
-    private lateinit var screen: YoutubeScreen
-    private fun private(name: String) = YoutubeScreen::class.java.getDeclaredField(name).apply { isAccessible = true }.get(screen)
+    private lateinit var screen: CarScreen
+    private fun life(s: Lifecycle.State) { (screen.lifecycle as LifecycleRegistry).currentState = s }
+    private fun leave() = Car.connection(false, Settings.on(this, "resumeOnReconnect"))
 
     @SuppressLint("ClickableViewAccessibility", "RestrictedApi")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
         WebView.setWebContentsDebuggingEnabled(true)
-        intent.getStringExtra("url")?.let { pageUrl = it }
-        if (intent.hasExtra("split")) prefs(this).edit().putBoolean("mapSplit", intent.getBooleanExtra("split", false)).commit()
+        Car.pretend()
+        Car.session(this)
+        if (intent.getBooleanExtra("leave", false)) { leave(); return finish() }
+        if (intent.getBooleanExtra("carOnly", false)) return finish() // a car that doesn't show the app
+        intent.getStringExtra("url")?.let { Car.url = it }
         val car = TestCarContext.createCarContext(this)
-        androidx.car.app.CarContext::class.java.getDeclaredField("mCarAppApiLevel").apply { isAccessible = true }.setInt(car, 6)
-        screen = YoutubeScreen(car)
-        car.getCarService(androidx.car.app.ScreenManager::class.java).push(screen)
-        val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+        CarContext::class.java.getDeclaredField("mCarAppApiLevel").apply { isAccessible = true }.setInt(car, 6)
+        screen = CarScreen(car)
+        car.getCarService(ScreenManager::class.java).push(screen)
+        val fingers = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapUp(e: MotionEvent) = true.also { screen.onClick(e.x, e.y) }
             override fun onScroll(a: MotionEvent?, b: MotionEvent, dx: Float, dy: Float) = true.also { screen.onScroll(dx, dy) }
         })
         setContentView(SurfaceView(this).apply {
-            setOnTouchListener { _, e -> gestures.onTouchEvent(e) }
+            setOnTouchListener { _, e -> fingers.onTouchEvent(e) }
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(h: SurfaceHolder) {}
-                override fun surfaceDestroyed(h: SurfaceHolder) {}
-                override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) {
-                    screen.onSurfaceAvailable(SurfaceContainer(h.surface, w, hh, 160))
-                    screen.onStableAreaChanged(Rect(12, 12, w - 12, hh - 12))
-                    screen.onVisibleAreaChanged(Rect(12, 12, w - 12, hh - 12))
+                override fun surfaceDestroyed(h: SurfaceHolder) = screen.onSurfaceDestroyed(SurfaceContainer(h.surface, 0, 0, 160))
+                override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, high: Int) {
+                    screen.onSurfaceAvailable(SurfaceContainer(h.surface, w, high, 160))
+                    val all = Rect(12, 12, w - 12, high - 12)
+                    screen.onStableAreaChanged(all)
+                    screen.onVisibleAreaChanged(all)
                 }
             })
         })
-        (screen.lifecycle as LifecycleRegistry).currentState = Lifecycle.State.RESUMED
+        life(Lifecycle.State.RESUMED)
     }
 
     override fun onNewIntent(intent: Intent) {
-        intent.getStringExtra("to")?.let { (private("map") as MapPane?)?.directions(it) }
-        intent.getStringExtra("turn")?.let { navFeed.post("lab", NavInstruction("300 m", it, app = "com.google.android.apps.maps")); onNavChanged?.invoke() }
-        Log.i("Lab", "top: ${screen.screenManager.top.javaClass.simpleName}")
+        if (intent.getBooleanExtra("close", false)) { life(Lifecycle.State.DESTROYED); return finish() }
+        if (intent.getBooleanExtra("leave", false)) leave()
+        intent.getStringExtra("area")?.split(",")?.map(String::toInt)?.let { (r, b) -> screen.onVisibleAreaChanged(Rect(12, 12, r, b)) }
+        intent.getStringExtra("turn")?.let { Turns.set("lab", Turn("300 m", it, app = "com.google.android.apps.maps")) }
+        intent.getStringExtra("twice")?.split(",")?.map(String::toFloat)?.let { (x, y) -> screen.onScale(x, y, 2f) }
+        intent.getStringExtra("update")?.let { Update.tell(this, Update.Release(it, "https://github.com/munshyn/autodroid/releases/")) }
+        intent.getStringExtra("gallery")?.split(",")?.map(android.net.Uri::parse)?.let {
+            startActivity(Intent(this, ShareActivity::class.java).setAction(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(it)))
+        }
+        val top = screen.screenManager.top
+        Log.i("Lab", "top: ${top.javaClass.simpleName}")
+        if (top !== screen) runCatching { Log.i("Lab", "rows: " + (top.onGetTemplate() as? androidx.car.app.model.ListTemplate)?.singleList?.items?.joinToString { "${(it as androidx.car.app.model.Row).title} ${it.texts}" }) }.onFailure { Log.e("Lab", "template", it) }
         val (strip, i) = intent.getStringExtra("act")?.split(":") ?: return
         val t = screen.onGetTemplate() as NavigationTemplate
         val actions = (if (strip == "map") t.mapActionStrip!! else t.actionStrip!!).actions
         Log.i("Lab", "$strip has ${actions.size}")
-        (actions[i.toInt()] as Action).onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {})
+        actions[i.toInt()].onClickDelegate!!.sendClick(object : OnDoneCallback {})
     }
 }

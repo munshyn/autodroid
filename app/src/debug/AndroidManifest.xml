@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For the lab to share pictures with the app as a gallery does. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <application>
         <!-- Test screen for web pages at the car's size; debug builds only. -->
         <activity android:name=".LabActivity" android:exported="true" android:launchMode="singleTop"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
+        <!-- Stand-in for Android Auto's media card: another process, reading the media service as the car does. -->
+        <activity android:name=".CardLabActivity" android:exported="true" android:process=":card" android:launchMode="singleTop" android:resizeableActivity="true" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>

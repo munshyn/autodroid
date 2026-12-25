@@ -1,319 +1,189 @@
 package com.husny.autodroid
 
-import android.content.SharedPreferences
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Row
-import androidx.car.app.model.ItemList
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Toggle
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import java.net.URL
 
-/** Car settings (CAR_SETTINGS), same values as the phone's Settings menu. [onChanged] re-applies them to the live page.
- *  [tracks]: the video's audio tracks (JS_AUDIO_TRACKS, playing one first), picked through [onTrack]; empty hides the row.
- *  [pageUrl]: the car's page; on a video a row under "Ir para" downloads it (spec offline-download).
- *  [onPlaylist]: reads the page's list and opens it, from the row a video inside a list shows (spec playlist-view). */
-class SettingsScreen(
-    ctx: CarContext, private val onGo: (String) -> Unit, private var tracks: List<String> = emptyList(),
-    private val onTrack: (String) -> Unit = {}, private val pageUrl: String = "", private val onPlaylist: () -> Unit = {},
-    private val onChanged: () -> Unit,
-) : Screen(ctx) {
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        fun icon(id: Int) = CarIcon.Builder(IconCompat.createWithResource(carContext, id)).setTint(CarColor.DEFAULT).build()
-        // Go to, first: the row used most; Início, Inscrições, Histórico, Playlists (the home icon opens the start page itself).
-        list.addItem(Row.Builder().setTitle(carContext.getString(R.string.go_to)).setImage(icon(R.drawable.ic_video_library)).setBrowsable(true)
-            .setOnClickListener { screenManager.push(HomeMenuScreen(carContext, onGo)) }.build())
-        // "Baixar este vídeo": queues the open video as Share > Baixar no Autodroid does, with the same message (DL-25, DL-26).
-        if (downloadRowShown(pageUrl)) list.addItem(Row.Builder().setTitle(carContext.getString(R.string.dl_this)).setImage(icon(R.drawable.ic_download))
-            .setOnClickListener {
-                var msg = 0
-                updateDownloads(carContext) { shareDownload(it, pageUrl, System.currentTimeMillis()).also { r -> msg = r.second }.first }
-                startDownloads(carContext)
-                CarToast.makeText(carContext, msg, CarToast.LENGTH_LONG).show()
-            }.build())
-        // "Vídeos da playlist": the list the video plays in, read at the tap (PLV-01, PLV-02, PLV-11).
-        if (playlistRowShown(pageUrl)) list.addItem(Row.Builder().setTitle(carContext.getString(R.string.playlist_videos))
-            .setImage(icon(R.drawable.ic_video_library)).setBrowsable(true).setOnClickListener { onPlaylist() }.build())
-        if (tracks.isNotEmpty()) list.addItem(
-            Row.Builder().setTitle(carContext.getString(R.string.audio_track)).addText(tracks[0]).setImage(icon(R.drawable.ic_headphones))
-                .setBrowsable(true).setOnClickListener {
-                    screenManager.push(TrackScreen(carContext, tracks) { t ->
-                        onTrack(t)
-                        tracks = listOf(t) + (tracks - t)
-                        invalidate()
-                    })
-                }.build()
-        )
-        CAR_SETTINGS.forEach { (key, img) ->
-            val c = CHOICES.find { it.key == key }
-            val row = Row.Builder().setImage(icon(img))
-            if (c != null) {
-                row.setTitle(carContext.getString(c.title)).addText(carContext.label(c, choice(carContext, c))).setBrowsable(true)
-                    .setOnClickListener {
-                        screenManager.push(ChoiceScreen(carContext, c) {
-                            invalidate()
-                            onChanged()
-                        })
-                    }
-            } else {
-                val f = FLAGS.first { it.key == key }
-                row.setTitle(carContext.getString(f.title))
-                    .setToggle(Toggle.Builder { on ->
-                        setFlag(carContext, f.key, on)
-                        // The car cannot open the phone's access screen: point there.
-                        if (f.key == "navOverlay" && on && !carContext.navAccess())
-                            CarToast.makeText(carContext, R.string.nav_access_needed, CarToast.LENGTH_LONG).show()
-                        onChanged()
-                    }.setChecked(flag(carContext, f.key)).build())
-            }
-            list.addItem(row.build())
-        }
-        // The gestures have no button: here they can be read again after the first tips.
-        list.addItem(Row.Builder().setTitle(carContext.getString(R.string.gestures)).setImage(icon(R.drawable.ic_forward_10)).setBrowsable(true)
-            .setOnClickListener { screenManager.push(GesturesScreen(carContext)) }.build())
-        // Points to the phone's full settings; a tap says where they are, so the row is never a dead end.
-        list.addItem(Row.Builder().setTitle(carContext.getString(R.string.more_on_phone)).setImage(icon(R.drawable.ic_smartphone))
-            .setOnClickListener { CarToast.makeText(carContext, R.string.more_on_phone_how, CarToast.LENGTH_LONG).show() }.build())
-        return ListTemplate.Builder()
-            .setTitle(carContext.getString(R.string.settings))
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
+// The lists that Android Auto shows over the page: settings, places to go, downloads, a playlist, the search.
+
+/** A screen of rows under [title]. */
+internal abstract class ListScreen(ctx: CarContext) : Screen(ctx) {
+    abstract val title: String
+    abstract fun ItemList.Builder.fill()
+
+    override fun onGetTemplate(): ListTemplate = ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK)
+        .setSingleList(ItemList.Builder().apply { fill() }.build()).build()
+
+    protected fun say(id: Int, vararg with: Any) = carContext.getString(id, *with)
+
+    /** [opens]: there is a list behind it. */
+    protected fun ItemList.Builder.row(name: String, text: String? = null, icon: Int = 0, opens: Boolean = false, more: Row.Builder.() -> Unit = {}, act: (() -> Unit)? = null) {
+        val row = Row.Builder().setTitle(name)
+        if (!text.isNullOrEmpty()) row.addText(text)
+        if (icon != 0) row.setImage(carContext.glyph(icon))
+        if (act != null) row.setBrowsable(opens).setOnClickListener(act)
+        addItem(row.apply(more).build())
     }
 }
 
-/**
- * The videos of the list the car's video plays in (spec playlist-view): title and channel, "Tocando agora" on the
- * playing one, at most [limit] rows (playlistWindow). [panel] null: the page gave no list, one row says so (PLV-09).
- * A tap hands [onPick] the page to open, or null for the playing video (playlistPick).
- */
-internal class PlaylistScreen(
-    ctx: CarContext, private val panel: PlaylistPanel?, private val limit: Int, private val onPick: (String?) -> Unit,
-) : Screen(ctx) {
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        val fallback = carContext.getString(R.string.playlist_videos)
-        if (panel == null) list.addItem(Row.Builder().setTitle(carContext.getString(R.string.playlist_error))
-            .addText(carContext.getString(R.string.playlist_error_hint)).build())
-        else for (v in playlistWindow(panel.videos, panel.playingAt, limit)) {
-            val row = Row.Builder().setTitle(v.title.ifEmpty { v.id })
-            if (v.channel.isNotEmpty()) row.addText(v.channel)
-            if (v.id == panel.playing) row.addText(carContext.getString(R.string.playlist_playing))
-            list.addItem(row.setOnClickListener { onPick(playlistPick(v.id, panel.playing, panel.listId)) }.build())
+/** An icon in the colour of the car's text. */
+private fun CarContext.glyph(id: Int) = CarIcon.Builder(IconCompat.createWithResource(this, id)).setTint(CarColor.DEFAULT).build()
+
+private fun Screen.toast(text: Int) = CarToast.makeText(carContext, text, CarToast.LENGTH_LONG).show()
+
+/** [url] is the page under it; its video has these audio [tracks], the one that plays first. */
+internal class SettingsScreen(
+    ctx: CarContext, private val url: String, private var tracks: List<String>, private val go: (String) -> Unit, private val playlist: () -> Unit, private val track: (String) -> Unit,
+) : ListScreen(ctx) {
+    override val title get() = say(R.string.settings)
+
+    override fun ItemList.Builder.fill() {
+        row(say(R.string.places), icon = R.drawable.ic_video_library, opens = true) { screenManager.push(PlacesScreen(carContext, go)) }
+        if (Links.isWatch(url)) {
+            if (!Links.isOffline(url)) row(say(R.string.download_this), icon = R.drawable.ic_download) { toast(Shelf.ask(carContext, Links.video(url)).text) }
+            if (Links.list(url) != null) row(say(R.string.playlist), icon = R.drawable.ic_video_library, opens = true, act = playlist)
         }
-        return ListTemplate.Builder()
-            .setTitle(panel?.let { playlistTitle(it, fallback) } ?: fallback)
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
+        if (tracks.isNotEmpty()) row(say(R.string.audio_track), tracks[0], R.drawable.ic_headphones, true) {
+            screenManager.push(PickScreen(carContext, say(R.string.audio_track), tracks, 0) { i ->
+                track(tracks[i])
+                tracks = listOf(tracks[i]) + tracks.filterIndexed { n, _ -> n != i }
+                invalidate()
+            })
+        }
+        for ((key, icon) in Settings.IN_CAR) Settings.choice(key)?.let { choice(it, icon) } ?: switch(Settings.switch(key), icon)
+        row(say(R.string.gestures), icon = R.drawable.ic_forward_10, opens = true) { screenManager.push(GesturesScreen(carContext)) }
+        row(say(R.string.more_settings), icon = R.drawable.ic_smartphone) { toast(R.string.more_settings_how) }
+    }
+
+    private fun ItemList.Builder.choice(c: Choice, icon: Int) {
+        val now = Settings.pick(carContext, c)
+        row(say(c.title), c.name(carContext, now), icon, true) {
+            screenManager.push(PickScreen(carContext, say(c.title), c.names(carContext), c.values.indexOf(now)) { Settings.put(carContext, c, c.values[it]); invalidate() })
+        }
+    }
+
+    private fun ItemList.Builder.switch(s: Switch, icon: Int) = row(say(s.title), icon = icon, more = {
+        setToggle(Toggle.Builder { on ->
+            Settings.set(carContext, s.key, on)
+            // Android's own screen for that is on the phone.
+            if (on && s.key == "navOverlay" && !Turns.allowed(carContext)) toast(R.string.turns_access)
+        }.setChecked(Settings.on(carContext, s.key)).build())
+    })
+}
+
+/** One of [names]. */
+internal class PickScreen(ctx: CarContext, override val title: String, private val names: List<String>, private val now: Int, private val picked: (Int) -> Unit) : ListScreen(ctx) {
+    override fun ItemList.Builder.fill() {
+        names.forEach { row(it) }
+        setSelectedIndex(now)
+        setOnSelectedListener { picked(it); screenManager.pop() }
     }
 }
 
-/** Single-choice picker for one [Choice] setting. */
-private class ChoiceScreen(ctx: CarContext, private val c: Choice, private val onPicked: () -> Unit) : Screen(ctx) {
-    override fun onGetTemplate(): ListTemplate {
-        val keys = c.options.keys.toList()
-        val list = ItemList.Builder()
-        c.options.values.forEach { list.addItem(Row.Builder().setTitle(carContext.getString(it)).build()) }
-        list.setSelectedIndex(keys.indexOf(choice(carContext, c)))
-        list.setOnSelectedListener { i ->
-            setChoice(carContext, c, keys[i])
-            onPicked()
-            screenManager.pop()
-        }
-        return ListTemplate.Builder()
-            .setTitle(carContext.getString(c.title))
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
+/** Where to go: YouTube Music, the downloads, and YouTube's pages. */
+internal class PlacesScreen(ctx: CarContext, private val go: (String) -> Unit) : ListScreen(ctx) {
+    override val title get() = say(R.string.places)
+
+    override fun ItemList.Builder.fill() {
+        row(say(R.string.youtube_music), icon = R.drawable.ic_headphones) { go(Links.MUSIC) }
+        row(say(R.string.downloads), icon = R.drawable.ic_download, opens = true) { screenManager.push(DownloadsScreen(carContext, go)) }
+        val icons = listOf(R.drawable.ic_home, R.drawable.ic_subscriptions, R.drawable.ic_history, R.drawable.ic_video_library)
+        Settings.HOME.run { values.zip(names(carContext)).zip(icons).forEach { (page, icon) -> row(page.second, icon = icon) { go(page.first) } } }
     }
 }
 
-/** Audio track picker (issue #18): [tracks] with the playing one first; the pick goes to [onPick]. */
-private class TrackScreen(ctx: CarContext, private val tracks: List<String>, private val onPick: (String) -> Unit) : Screen(ctx) {
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        tracks.forEach { list.addItem(Row.Builder().setTitle(it).build()) }
-        list.setSelectedIndex(0)
-        list.setOnSelectedListener { i ->
-            onPick(tracks[i])
-            screenManager.pop()
+/** The videos of the playlist that plays. [pick] gets the page of another one, or null for the one that plays already. */
+internal class PlaylistScreen(ctx: CarContext, private val list: Playlist?, private val rows: Int, private val pick: (String?) -> Unit) : ListScreen(ctx) {
+    override val title get() = list?.title.orEmpty().ifBlank { say(R.string.playlist) }
+
+    override fun ItemList.Builder.fill() {
+        list ?: return row(say(R.string.playlist_failed), say(R.string.playlist_failed_hint))
+        for (v in list.from(rows)) {
+            val now = v.id == list.playing
+            row(v.title.ifEmpty { v.id }, v.channel, more = { if (now) addText(say(R.string.playing_now)) }) { pick(if (now) null else list.page(v)) }
         }
-        return ListTemplate.Builder()
-            .setTitle(carContext.getString(R.string.audio_track))
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
     }
 }
 
-/** Car home menu (GO_TO_MENU): picking a page hands its URL to [onPick] and closes the list; Baixados opens its list. */
-class HomeMenuScreen(ctx: CarContext, private val onPick: (String) -> Unit) : Screen(ctx) {
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        GO_TO_MENU.forEach { (url, title, icon) ->
-            list.addItem(
-                Row.Builder().setTitle(carContext.getString(title))
-                    .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, icon)).setTint(CarColor.DEFAULT).build())
-                    .setOnClickListener {
-                        if (url == DOWNLOADS_MENU) return@setOnClickListener screenManager.push(DownloadsScreen(carContext, onPick))
-                        onPick(url)
-                        screenManager.pop()
-                    }
-                    .build()
-            )
-        }
-        return ListTemplate.Builder()
-            .setTitle(carContext.getString(R.string.go_to)) // not "Página inicial": that is the start page setting
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
-    }
-}
-
-/**
- * The car's "Baixados" (spec offline-download): ready downloads newest first with thumbnail, title and duration; a tap
- * plays the file through [onPlay] (the offline page's URL). "Apagar" on each row asks first (DL-13, DL-14, DL-33).
- * Row actions need Car API 6; an older host opens a small screen with "Tocar" and "Apagar" instead.
- */
-class DownloadsScreen(ctx: CarContext, private val onPlay: (String) -> Unit) : Screen(ctx) {
-    // The ids on screen; a change of the list elsewhere (a delete on the phone, a download done) redraws when they differ.
-    private var shown = emptyList<String>()
-    private fun ready() = ready(loadDownloads(carContext)) { downloadFile(carContext, it).exists() }
-    private val changed: () -> Unit = { carContext.mainExecutor.execute { if (ready().map { it.id } != shown) invalidate() } }
+/** What was downloaded. */
+internal class DownloadsScreen(ctx: CarContext, private val go: (String) -> Unit) : ListScreen(ctx) {
+    override val title get() = say(R.string.downloads)
+    private var shown = emptyList<Clip>()
+    private fun ready() = Shelf.read(carContext).playable { Shelf.has(carContext, it) }
+    private val changed = { carContext.mainExecutor.execute { if (ready() != shown) invalidate() } }
 
     init {
-        marker = MARKER
+        marker = HERE
         lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { downloadsChanged += changed }
-            override fun onStop(owner: LifecycleOwner) { downloadsChanged -= changed }
+            override fun onStart(owner: LifecycleOwner) = Shelf.watch(changed)
+            override fun onStop(owner: LifecycleOwner) = Shelf.unwatch(changed)
         })
     }
 
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        val downloads = ready()
-        shown = downloads.map { it.id }
-        // Nothing yet: a row with the message and the hint (the host cuts setNoItemsMessage to one line).
-        if (downloads.isEmpty()) DOWNLOADS_EMPTY.let { (empty, hint) ->
-            list.addItem(Row.Builder().setTitle(carContext.getString(empty)).addText(carContext.getString(hint)).build())
-        }
-        for (d in downloads) {
-            val row = Row.Builder().setTitle(d.title.ifEmpty { d.id }).addText(clock(d.durationSec.toLong()))
-            downloadThumb(carContext, d.id)?.let { row.setImage(it, Row.IMAGE_TYPE_LARGE) }
-            if (carContext.carAppApiLevel >= 6) {
-                row.setOnClickListener { onPlay(offlineUrl(d.id)) }
-                row.addAction(Action.Builder().setTitle(carContext.getString(R.string.dl_delete))
-                    .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_delete)).setTint(CarColor.DEFAULT).build())
-                    .setOnClickListener { screenManager.push(DeleteScreen(carContext, d)) }.build())
-            } else row.setOnClickListener {
-                // SPEC_DEVIATION: no row actions before Car API 6; the row opens Tocar / Apagar.
-                screenManager.push(object : Screen(carContext) {
-                    override fun onGetTemplate() = MessageTemplate.Builder(clock(d.durationSec.toLong()))
-                        .setTitle(d.title.ifEmpty { d.id }).setHeaderAction(Action.BACK)
-                        .addAction(Action.Builder().setTitle(carContext.getString(R.string.dl_play)).setOnClickListener { onPlay(offlineUrl(d.id)) }.build())
-                        .addAction(Action.Builder().setTitle(carContext.getString(R.string.dl_delete))
-                            .setOnClickListener { screenManager.push(DeleteScreen(carContext, d)) }.build())
-                        .build()
-                })
-            }
-            list.addItem(row.build())
-        }
-        return ListTemplate.Builder()
-            .setTitle(carContext.getString(R.string.dl_title))
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
+    override fun ItemList.Builder.fill() {
+        shown = ready()
+        if (shown.isEmpty()) row(say(R.string.no_downloads), say(R.string.no_downloads_hint))
+        // Buttons in a row are new in version 6 of the car's API.
+        val inRow = carContext.carAppApiLevel >= 6
+        for (clip in shown) row(clip.name, clock(clip.seconds.toLong()), more = {
+            Now.file(Shelf.file(carContext, clip.id, "jpg"), 160)?.let { setImage(CarIcon.Builder(IconCompat.createWithBitmap(it)).build(), Row.IMAGE_TYPE_LARGE) }
+            if (inRow) addAction(Action.Builder().setIcon(carContext.glyph(R.drawable.ic_delete)).setTitle(say(R.string.delete)).setOnClickListener { ask(clip) }.build())
+        }) { if (inRow) go(Links.offline(clip.id)) else screenManager.push(AskScreen(carContext, clip.name, say(R.string.play) to { go(Links.offline(clip.id)) }, say(R.string.delete) to { ask(clip) })) }
     }
 
-    /** "Apagar <título>?": Apagar deletes and goes back to the list without it, Cancelar just goes back (DL-33, DL-34). */
-    private class DeleteScreen(ctx: CarContext, private val d: Download) : Screen(ctx) {
-        override fun onGetTemplate() = MessageTemplate.Builder(carContext.getString(R.string.dl_delete_ask, d.title.ifEmpty { d.id }))
-            .setHeaderAction(Action.BACK)
-            .addAction(Action.Builder().setTitle(carContext.getString(R.string.dl_delete)).setOnClickListener {
-                deleteDownload(carContext, d.id)
-                screenManager.popTo(MARKER)
-            }.build())
-            .addAction(Action.Builder().setTitle(carContext.getString(R.string.dl_cancel)).setOnClickListener { screenManager.pop() }.build())
-            .build()
-    }
+    private fun ask(clip: Clip) = screenManager.push(AskScreen(carContext, say(R.string.delete_ask, clip.name), say(R.string.delete) to {
+        Shelf.delete(carContext, clip.id)
+        screenManager.popTo(HERE)
+    }, say(R.string.cancel) to { screenManager.pop() }))
 
-    private companion object { const val MARKER = "downloads" }
+    private companion object { const val HERE = "downloads" }
 }
 
-/** "Entre pelo celular": shown instead of Google's sign-in form, which needs a keyboard the car lacks. OK goes back. */
-/** The car video gestures as (title, detail, icon) rows, in the order the gestures matter (spec critique-fixes). */
-internal val GESTURE_ROWS = listOf(
-    Triple(R.string.gesture_double_tap, R.string.gesture_double_tap_text, R.drawable.ic_forward_10),
-    Triple(R.string.gesture_drag, R.string.gesture_drag_text, R.drawable.ic_fast_forward),
-    Triple(R.string.gesture_bar, R.string.gesture_bar_text, R.drawable.ic_skip_next),
-)
-
-/** The car video gestures, for whoever missed the tips: one short row each, read at a glance. */
-class GesturesScreen(ctx: CarContext) : Screen(ctx) {
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        for ((title, text, icon) in GESTURE_ROWS) list.addItem(
-            Row.Builder().setTitle(carContext.getString(title)).addText(carContext.getString(text))
-                .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, icon)).setTint(CarColor.DEFAULT).build()).build()
-        )
-        return ListTemplate.Builder()
-            .setTitle(carContext.getString(R.string.gestures))
-            .setHeaderAction(Action.BACK)
-            .setSingleList(list.build())
-            .build()
-    }
+/** A sentence and up to two buttons. */
+internal class AskScreen(ctx: CarContext, private val text: String, private vararg val buttons: Pair<String, () -> Unit>) : Screen(ctx) {
+    override fun onGetTemplate(): MessageTemplate = MessageTemplate.Builder(text).setHeaderAction(Action.BACK)
+        .apply { for ((name, act) in buttons) addAction(Action.Builder().setTitle(name).setOnClickListener(act).build()) }.build()
 }
 
-class SignInScreen(ctx: CarContext) : Screen(ctx) {
-    override fun onGetTemplate() = MessageTemplate.Builder(carContext.getString(R.string.signin_car_text))
-        .setTitle(carContext.getString(R.string.signin_car_title))
-        .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_smartphone)).setTint(CarColor.DEFAULT).build())
-        .addAction(Action.Builder().setTitle(carContext.getString(android.R.string.ok)).setOnClickListener { screenManager.pop() }.build())
-        .build()
+internal class GesturesScreen(ctx: CarContext) : ListScreen(ctx) {
+    override val title get() = say(R.string.gestures)
+    override fun ItemList.Builder.fill() = GESTURES.forEach { (what, how, icon) -> row(say(what), say(how), icon) }
 }
 
-/** Car keyboard: the virtual display has no IME, so text input goes through the host's SearchTemplate. */
-class SearchScreen(ctx: CarContext, private val key: String = "recentSearches", private val onQuery: (String) -> Unit) : Screen(ctx) {
-    private fun search(q: String) {
-        val prefs = prefs(carContext)
-        prefs.edit().putString(key, addRecentSearch(recentSearches(prefs, key), q).joinToString("\n")).apply()
-        onQuery(q)
+/** Instead of Google's form, which can't be filled in here. */
+internal class SignInScreen(ctx: CarContext) : Screen(ctx) {
+    override fun onGetTemplate(): MessageTemplate = MessageTemplate.Builder(carContext.getString(R.string.sign_in_car_how)).setTitle(carContext.getString(R.string.sign_in_car))
+        .setIcon(carContext.glyph(R.drawable.ic_smartphone))
+        .addAction(Action.Builder().setTitle(carContext.getString(android.R.string.ok)).setOnClickListener { screenManager.pop() }.build()).build()
+}
+
+/** The page has no keyboard, the car has one. The last searches are under it. */
+internal class SearchScreen(ctx: CarContext, private val found: (String) -> Unit) : Screen(ctx) {
+    private val settings = Settings.store(ctx)
+
+    private fun search(words: String) {
+        if (words.isBlank()) return
+        Settings.searched(settings, words)
         screenManager.pop()
+        found(words)
     }
 
-    // Recent searches as one-tap rows: typing on the car keyboard is the slow part. None yet: say what to do.
     override fun onGetTemplate(): SearchTemplate {
         val list = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.search_hint))
-        for (q in recentSearches(prefs(carContext), key)) list.addItem(
-            Row.Builder().setTitle(q).setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_history)).setTint(CarColor.DEFAULT).build())
-                .setOnClickListener { search(q) }.build()
-        )
-        return SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
-            override fun onSearchSubmitted(searchText: String) = search(searchText)
-        })
-            .setHeaderAction(Action.BACK)
-            .setShowKeyboardByDefault(true)
-            .setItemList(list.build())
-            .build()
+        for (words in Settings.searches(settings)) list.addItem(Row.Builder().setTitle(words).setImage(carContext.glyph(R.drawable.ic_history)).setOnClickListener { search(words) }.build())
+        return SearchTemplate.Builder(object : SearchTemplate.SearchCallback { override fun onSearchSubmitted(searchText: String) = search(searchText) })
+            .setHeaderAction(Action.BACK).setItemList(list.build()).setShowKeyboardByDefault(true).build()
     }
-}
-
-private fun recentSearches(prefs: SharedPreferences, key: String) = prefs.getString(key, "").orEmpty().lines().filter { it.isNotBlank() }
-
-/** [recent] with [q] first: blank ignored, an earlier same search (any case) moved up, at most 5 kept. */
-internal fun addRecentSearch(recent: List<String>, q: String): List<String> {
-    val t = q.trim()
-    if (t.isEmpty()) return recent
-    return (listOf(t) + recent.filterNot { it.equals(t, ignoreCase = true) }).take(5)
 }

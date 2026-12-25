@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Always dark, whatever the phone's theme: WebViews then ask YouTube for its dark theme
-         (prefers-color-scheme follows the theme's isLightTheme). Shared items go in Base.AppTheme, which AppTheme
-         extends here and in values-v35 (Android 15+ adds the edge-to-edge opt-out there). -->
-    <style name="Base.AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <!-- Dark by day too: a WebView tells its page so, and YouTube follows. -->
+    <style name="Dark" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:colorAccent">#F6EBD8</item>
         <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
-        <item name="android:colorAccent">#CFE3EA</item>
+        <item name="android:statusBarColor">@android:color/black</item>
     </style>
-    <style name="AppTheme" parent="Base.AppTheme" />
+    <style name="AppTheme" parent="Dark" />
+
+    <!-- An activity that has to live for a moment, but shows nothing. -->
+    <style name="Unseen" parent="@android:style/Theme.Translucent.NoTitleBar" />
 </resources>

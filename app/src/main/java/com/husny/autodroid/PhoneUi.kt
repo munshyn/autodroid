@@ -22,16 +22,18 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
-// The phone app's look (approved design, December 2026): black, one Ice accent for what is live or primary, Barlow
-// Condensed for headings and numbers, Barlow for the rest. Built from plain views; sizes in dp.
+// The phone app's look (approved design, December 2026): the player on its cover's colour (CoverColor), the rest black,
+// one cream accent for what is live or primary, Barlow Condensed for headings and numbers, Barlow for the rest. Built from plain views; sizes in dp.
 internal const val BG = 0xFF000000.toInt()
 internal const val PANEL = 0xFF0B0C0D.toInt()
 internal const val RAISED = 0xFF1A1D20.toInt()
 internal const val LINE = 0xFF2C3034.toInt()
 internal const val INK = 0xFFECE6DA.toInt()
 internal const val INK2 = 0xFFA8A49B.toInt()
-internal const val ICE = 0xFFCFE3EA.toInt()
-internal const val ON_ICE = 0xFF0B0C0D.toInt()
+internal const val ACCENT = 0xFFF6EBD8.toInt()
+internal const val ON_ACCENT = 0xFF0B0C0D.toInt()
+internal const val SOFT = 0xB8FFFFFF.toInt() // second line on a cover's colour
+internal const val FAINT = 0x1FFFFFFF // buttons on it
 internal const val WARN = 0xFFE8B86D.toInt()
 
 internal val Int.px get() = (this * Resources.getSystem().displayMetrics.density).toInt()
@@ -97,8 +99,8 @@ internal class PhoneButton(ctx: Context, text: CharSequence?, icon: Int = 0, siz
     fun paint(primary: Boolean) {
         if (painted == primary) return // a new background would cut the press effect short
         painted = primary
-        background = pressable(box(if (primary) ICE else RAISED))
-        val c = if (primary) ON_ICE else INK
+        background = pressable(box(if (primary) ACCENT else RAISED))
+        val c = if (primary) ON_ACCENT else INK
         glyph?.imageTintList = tint(c)
         words?.setTextColor(c)
     }
@@ -111,8 +113,8 @@ internal fun Context.toggle(on: Boolean, name: CharSequence, changed: (Boolean) 
     // The clear stroke keeps the knob 4 dp off the track; an InsetDrawable's insets are padding, which Switch adds back.
     fun thumb(c: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setSize(32.px, 32.px); setStroke(8.px, 0) }
     fun track(c: Int) = box(c, 16).apply { setSize(52.px, 32.px) }
-    thumbDrawable = states(thumb(INK), thumb(ON_ICE))
-    trackDrawable = states(track(0xFF3A3E42.toInt()), track(ICE))
+    thumbDrawable = states(thumb(INK), thumb(ON_ACCENT))
+    trackDrawable = states(track(0xFF3A3E42.toInt()), track(ACCENT))
     thumbTintList = null
     trackTintList = null
     switchMinWidth = 52.px
@@ -125,7 +127,7 @@ internal fun Context.toggle(on: Boolean, name: CharSequence, changed: (Boolean) 
     setOnCheckedChangeListener { _, v -> changed(v) }
 }
 
-/** Two or three choices side by side; the chosen one is Ice. */
+/** Two or three choices side by side; the chosen one is filled. */
 internal class Segments(ctx: Context, private val names: List<CharSequence>, chosen: Int, height: Int = 56, size: Float = 16f, private val pick: (Int) -> Unit) : LinearLayout(ctx) {
     private var at = -1
 
@@ -148,8 +150,8 @@ internal class Segments(ctx: Context, private val names: List<CharSequence>, cho
         for (n in 0 until childCount) (getChildAt(n) as TextView).run {
             val on = n == i
             isSelected = on
-            background = pressable(if (on) box(ICE, 7) else null, 7)
-            setTextColor(if (on) ON_ICE else INK2)
+            background = pressable(if (on) box(ACCENT, 7) else null, 7)
+            setTextColor(if (on) ON_ACCENT else INK2)
             typeface = resources.getFont((if (on) Face.BOLD else Face.BODY).font)
         }
     }
@@ -176,7 +178,7 @@ internal fun Activity.phoneScreen(title: Int, body: View, back: Int = R.drawable
 /** The options of a setting in a sheet at the bottom; [pick] gets the index. */
 internal fun Activity.choose(title: CharSequence, names: List<CharSequence>, chosen: Int, pick: (Int) -> Unit) = sheet(title) { close ->
     names.mapIndexed { i, n ->
-        row(label(n, color = if (i == chosen) ICE else INK).sized(0, -2, 1f), if (i == chosen) icon(R.drawable.p_check, 22, ICE) else null).pad(20, 0).sized(-1, 52).apply {
+        row(label(n, color = if (i == chosen) ACCENT else INK).sized(0, -2, 1f), if (i == chosen) icon(R.drawable.p_check, 22, ACCENT) else null).pad(20, 0).sized(-1, 52).apply {
             background = pressable(null, 0)
             isSelected = i == chosen
             setOnClickListener { close(); pick(i) }
@@ -187,7 +189,7 @@ internal fun Activity.choose(title: CharSequence, names: List<CharSequence>, cho
 /** Asks before something that can't be undone. */
 internal fun Activity.confirm(question: CharSequence, yes: Int, act: () -> Unit) = sheet(question) { close ->
     listOf(row(
-        PhoneButton(this, getString(R.string.dl_cancel)) { close() }.apply { background = pressable(box(LINE)) }.sized(0, 56, 1f),
+        PhoneButton(this, getString(R.string.cancel)) { close() }.apply { background = pressable(box(LINE)) }.sized(0, 56, 1f),
         PhoneButton(this, getString(yes)) { close(); act() }.apply { paint(true) }.sized(0, 56, 1f, start = 8),
     ).pad(16, 8))
 }

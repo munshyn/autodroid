@@ -1,201 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="quality_title">Video quality</string>
-    <string name="quality_auto">Auto</string>
-    <string name="quality_1440">1440p (not recommended)</string>
-    <string name="quality_2160">2160p 4K (not recommended)</string>
-    <string name="speed_title">Speed</string>
-    <string name="speed_normal">Normal</string>
-    <string name="speed_075">0.75x</string>
-    <string name="speed_125">1.25x</string>
-    <string name="speed_150">1.5x</string>
-    <string name="speed_175">1.75x</string>
-    <string name="home_title">Home page</string>
-    <string name="go_to">Go to</string>
-    <string name="going_home">Going back to %1$s</string>
-    <string name="going_home_tap">Tap to go now</string>
-    <string name="home_home">Home</string>
-    <string name="subscriptions">Subscriptions</string>
-    <string name="history">History</string>
-    <string name="text_size_title">Text size</string>
-    <string name="aspect_title">Video aspect</string>
-    <string name="aspect_fit">Fit</string>
-    <string name="aspect_fill">Fill</string>
-    <string name="aspect_stretch">Stretch</string>
-    <string name="aspect_value">Aspect: %1$s</string>
-    <string name="flag_skip_ads">Block ads</string>
-    <string name="flag_fullscreen">Fullscreen when opening a video</string>
-    <string name="flag_autoplay">Autoplay next video</string>
-    <string name="flag_background">Keep playing with another app on screen</string>
-    <string name="flag_captions">Captions</string>
-    <string name="flag_nav_overlay">On-screen navigation</string>
-    <string name="back">Back</string>
-    <string name="play">Play</string>
-    <string name="pause">Pause</string>
-    <string name="search">Search</string>
-    <string name="search_hint">Type or say what you\'re looking for</string>
-    <string name="settings">Settings</string>
-    <string name="category_video">Video</string>
-    <string name="category_navigation">Browsing</string>
-    <string name="open_car_to_play">Open Autodroid from the car\'s app list. Not there? On the phone: Android Auto &gt; ⋮ &gt; Developer settings &gt; turn on Unknown sources, then restart the phone.</string>
-    <string name="open_car_to_control">Open Autodroid in the car to control</string>
-    <string name="phone_notice">Videos play only in the car. Open Autodroid on Android Auto.</string>
-    <string name="video_saved">Video saved: it plays when you open Autodroid in the car</string>
-    <string name="offline_retrying">No connection. Retrying…</string>
-    <string name="notice_signed_out">You are not signed in</string>
-    <string name="notice_signed_out_hint">Sign in on the phone app</string>
-    <string name="notice_failed">Could not load</string>
-    <string name="notice_failed_hint">Check the phone\'s connection</string>
-    <string name="notice_empty">Nothing here</string>
-    <string name="notice_empty_hint">This list is empty on YouTube</string>
-    <string name="flag_sponsor_block">Skip sponsor segments (SponsorBlock)</string>
-    <string name="flag_audio_while_moving">Audio only while the car is moving</string>
-    <string name="audio_only_moving">Audio only while driving. The video comes back when the car stops.</string>
-    <string name="rewind_10">Back 10 s</string>
-    <string name="forward_10">Forward 10 s</string>
-    <string name="seek_seconds">%d s</string>
-    <string name="audio_track">Audio track</string>
-    <string name="gestures">Gestures</string>
-    <string name="gesture_double_tap">Double tap: ±10 s</string>
-    <string name="gesture_double_tap_text">Right half skips ahead, left half goes back</string>
-    <string name="gesture_drag">Drag sideways</string>
-    <string name="gesture_drag_text">Seeks: the screen\'s width is the whole video</string>
-    <string name="gesture_bar">Progress bar</string>
-    <string name="gesture_bar_text">Tap the video, then the bar, to jump there</string>
-    <string name="watch_later">Watch later</string>
-    <string name="liked">Liked videos</string>
-    <string name="playlists">Playlists</string>
-    <string name="share_no_video">No YouTube video in what was shared</string>
-    <string name="video_sent">Playing in the car</string>
-    <string name="voice_sent">Searching in the car</string>
-    <string name="voice_saved">Search saved: it runs when you open Autodroid in the car</string>
-    <string name="sponsor_skipped">Sponsor skipped</string>
-    <string name="signin_car_title">Sign in on the phone</string>
-    <string name="signin_car_text">Open Autodroid on the phone and tap Sign in. The car uses the same account.</string>
-    <string name="install_title">Reinstall with KingInstaller</string>
-    <string name="install_text">Installed another way, Autodroid shows in the car only as a player, without the video.</string>
-    <string name="install_title_king">Autodroid isn\'t registered as from the Play Store</string>
-    <string name="install_text_king">Reinstall with KingInstaller. If you already did, pick another method (Shizuku or Root).</string>
-    <string name="install_text_king_xiaomi">Reinstall with KingInstaller\'s Shizuku method. On Xiaomi, Redmi and POCO, first turn on Install via USB and USB debugging (Security settings) in Developer options.</string>
-    <string name="install_title_shell">Installed from a computer</string>
-    <string name="install_text_shell">Android Auto refuses apps installed with adb. Uninstall Autodroid and reinstall it with KingInstaller.</string>
-    <string name="install_open_king">Open KingInstaller</string>
-    <string name="install_get_king">Get KingInstaller</string>
-    <string name="install_ignore">Ignore</string>
-    <string name="install_channel">Install</string>
-    <string name="banner_text">Sign in to see your subscriptions in the car</string>
-    <string name="banner_signin">Sign in</string>
-    <string name="close">Close</string>
-    <string name="signed_in_toast">Done: the car now uses your account</string>
-    <string name="more_on_phone">More options on the phone</string>
-    <string name="more_on_phone_how">On the phone, open Autodroid and tap Settings</string>
-    <string name="group_playback">Playback</string>
-    <string name="group_ads">Ads</string>
-    <string name="group_car">In the car</string>
-    <string name="summary_skip_ads">Skips the ads in videos</string>
-    <string name="summary_sponsor_block">Skips sponsored parts marked by the community</string>
-    <string name="summary_audio_while_moving">Hides the video while the car moves (uses GPS)</string>
-    <string name="summary_fullscreen">Opens the video filling the car screen</string>
-    <string name="summary_autoplay">Plays YouTube\'s next pick when a video ends</string>
-    <string name="summary_background">Keeps playing with Maps or another app in front</string>
-    <string name="summary_captions">Shows captions when the video has them</string>
-    <string name="summary_nav_overlay">Shows the next Waze or Google Maps turn over the car screen</string>
-    <string name="flag_resume_on_reconnect">Resume video on reconnect</string>
-    <string name="summary_resume_on_reconnect">When the car is turned on again, the video picks up where it stopped. Off, the home page opens.</string>
-    <string name="nav_access_needed">Allow notification access on the phone: Autodroid settings &gt; On-screen navigation</string>
-    <string name="offline_hint">Check the phone\'s mobile data or Wi-Fi</string>
-    <string name="previous">Previous</string>
-    <string name="next">Next</string>
-    <string name="playback_options">Playback options</string>
-    <string name="dl_reason_live">live</string>
-    <string name="dl_reason_private">private</string>
-    <string name="dl_reason_removed">removed</string>
-    <string name="dl_reason_refused">refused by YouTube</string>
-    <string name="dl_queued">Queued</string>
-    <string name="dl_running">Downloading %1$d%%</string>
-    <string name="dl_done">Ready</string>
-    <string name="dl_failed">Failed: %1$s</string>
-    <!-- Same in every language. -->
-    <string name="quality_240" translatable="false">240p</string>
-    <string name="quality_360" translatable="false">360p</string>
-    <string name="quality_480" translatable="false">480p</string>
-    <string name="quality_720" translatable="false">720p</string>
-    <string name="quality_1080" translatable="false">1080p</string>
-    <string name="speed_200" translatable="false">2x</string>
-    <string name="zoom_100" translatable="false" formatted="false">100%</string>
-    <string name="zoom_115" translatable="false" formatted="false">115%</string>
-    <string name="zoom_130" translatable="false" formatted="false">130%</string>
-    <string name="zoom_150" translatable="false" formatted="false">150%</string>
-    <string name="dl_title">Downloads</string>
-    <string name="dl_notif_queue">%1$d%% · %2$d queued</string>
-    <string name="dl_notif_pct">%1$d%%</string>
-    <string name="dl_waiting">Waiting for internet</string>
-    <string name="dl_reason_space">no space</string>
-    <string name="dl_notice_channel">Download notices</string>
-    <string name="dl_notice_done">Video downloaded</string>
-    <string name="dl_notice_space">No space to download</string>
-    <string name="dl_notice_failed">Could not download: %1$s</string>
-    <string name="dl_share_label">Download in Autodroid</string>
-    <string name="dl_started">Downloading in Autodroid</string>
-    <string name="dl_not_video">Link is not a YouTube video</string>
-    <string name="dl_already">This video is already in Downloads</string>
-    <string name="dl_added">Added to Downloads</string>
-    <string name="dl_total">%1$s used · %2$s free</string>
-    <string name="dl_size">%1$d MB · %2$s</string>
-    <string name="dl_delete">Delete</string>
-    <string name="dl_retry">Try again</string>
-    <string name="dl_empty">No downloaded videos</string>
-    <string name="dl_empty_hint">On the phone: Share &gt; Download in Autodroid</string>
-    <string name="dl_delete_ask">Delete %1$s?</string>
-    <string name="dl_cancel">Cancel</string>
-    <string name="dl_play">Play</string>
-    <string name="dl_see">See downloads</string>
-    <string name="dl_this">Download this video</string>
-    <string name="playlist_videos">Playlist videos</string>
-    <string name="playlist_playing">Playing now</string>
-    <string name="playlist_error">Couldn\'t load the playlist</string>
-    <string name="playlist_error_hint">Try again in a few seconds</string>
-    <string name="group_downloads">Downloads</string>
-    <string name="flag_wifi_only">Download on Wi-Fi only</string>
-    <string name="summary_wifi_only">Downloads wait for a Wi-Fi network</string>
-    <string name="dl_waiting_wifi">Waiting for Wi-Fi</string>
-    <string name="dl_search_hint">Search or paste a link</string>
-    <string name="dl_download">Download</string>
-    <string name="dl_searching">Searching…</string>
-    <string name="dl_search_failed">Could not search. Try again.</string>
-    <string name="dl_search_empty">No videos found</string>
+    <!-- In English everywhere. -->
+    <string name="ok" translatable="false">OK</string>
+    <string name="app_name" translatable="false">Autodroid</string>
     <string name="youtube_music" translatable="false">YouTube Music</string>
     <string name="lyrics_finding" translatable="false">Finding lyrics…</string>
     <string name="lyrics_none" translatable="false">No lyrics for this song</string>
-    <string name="map_no_location" translatable="false">Allow location for Autodroid on the phone, so the map follows the car</string>
-    <string name="group_map" translatable="false">Google Maps beside the video</string>
-    <string name="map_look" translatable="false">Map look</string>
-    <string name="map_dark" translatable="false">Dark</string>
-    <string name="map_light" translatable="false">Light</string>
-    <string name="map_satellite" translatable="false">Satellite</string>
-    <string name="map_side" translatable="false">Map side</string>
-    <string name="map_left" translatable="false">Left</string>
-    <string name="map_right" translatable="false">Right</string>
-    <string name="map_size" translatable="false">Map size</string>
-    <string name="map_small" translatable="false">Small</string>
-    <string name="map_medium" translatable="false">Medium</string>
-    <string name="map_large" translatable="false">Large</string>
-    <string name="map_traffic" translatable="false">Traffic on the map</string>
-    <string name="map_traffic_summary" translatable="false">Colours the roads by how fast they move</string>
-    <string name="map_title" translatable="false">Car map</string>
-    <string name="map_show" translatable="false">Show the map in the car</string>
-    <string name="map_where" translatable="false">Where to?</string>
-    <string name="map_go" translatable="false">Route</string>
-    <string name="map_start" translatable="false">Start</string>
-    <string name="map_stop" translatable="false">Stop</string>
-    <string name="map_center" translatable="false">My location</string>
-    <string name="map_hint" translatable="false">Or in Google Maps: Share a place › Autodroid</string>
-    <string name="map_no_car" translatable="false">The car isn\'t showing Autodroid. A route you send now opens when it does.</string>
-    <string name="map_sent" translatable="false">Route sent to the car</string>
-    <string name="map_saved" translatable="false">Route saved: it opens with Autodroid in the car</string>
-    <string name="lyrics_lrclib" translatable="false">Find missing timings on LRCLIB</string>
-    <string name="lyrics_lrclib_summary" translatable="false">When YouTube Music has no timed lyrics, sends the song and artist name to lrclib.net, a free third-party service</string>
-    <string name="app_title" translatable="false">Autodroid</string>
     <string name="tab_remote" translatable="false">Remote</string>
     <string name="tab_browse" translatable="false">Browse</string>
     <string name="car_on" translatable="false">Car connected</string>
@@ -207,14 +17,158 @@
     <string name="player_title" translatable="false">Playing in the car</string>
     <string name="quality_short" translatable="false">Quality</string>
     <string name="aspect_short" translatable="false">Aspect</string>
-    <string name="map_show_short" translatable="false">Show in car</string>
-    <string name="map_clear" translatable="false">Clear</string>
-    <string name="map_zoom_in" translatable="false">Zoom in</string>
-    <string name="map_zoom_out" translatable="false">Zoom out</string>
-    <string name="group_map_short" translatable="false">Maps beside the video</string>
+    <string name="clear" translatable="false">Clear</string>
     <string name="setting_off" translatable="false">Off</string>
     <string name="lrclib_on" translatable="false">LRCLIB on</string>
     <string name="lrclib_off" translatable="false">LRCLIB off</string>
     <string name="wifi_only_on" translatable="false">Wi-Fi only</string>
     <string name="wifi_only_off" translatable="false">Any network</string>
+    <string name="open_to_watch" translatable="false">Open Autodroid to watch videos full screen</string>
+
+    <!-- In all the languages. %1$s and the like are filled in by the app. -->
+    <string name="quality">Picture quality</string>
+    <string name="quality_auto">Automatic</string>
+    <string name="quality_heavy">%1$s (heavy on data and battery)</string>
+    <string name="speed">Speed</string>
+    <string name="speed_normal">Normal</string>
+    <string name="aspect">Picture on the screen</string>
+    <string name="aspect_fit">Whole picture</string>
+    <string name="aspect_fill">Fill, edges cut</string>
+    <string name="aspect_stretch">Stretched</string>
+    <string name="start_page">Start with</string>
+    <string name="home">Home</string>
+    <string name="subscriptions">Subscriptions</string>
+    <string name="history">History</string>
+    <string name="playlists">Playlists</string>
+    <string name="watch_later">Watch later</string>
+    <string name="liked">Liked videos</string>
+    <string name="text_size">Text size</string>
+    <string name="block_ads">No ads</string>
+    <string name="block_ads_about">Keeps ads out of YouTube and YouTube Music, and most of them out of other websites</string>
+    <string name="sponsors">Jump over sponsors (SponsorBlock)</string>
+    <string name="sponsors_about">Leaves out the parts that viewers reported as paid promotion</string>
+    <string name="sponsor_skipped">Jumped over a sponsor</string>
+    <string name="moving">Sound only on the move</string>
+    <string name="moving_about">Hides the picture while the car drives, going by the phone\'s GPS</string>
+    <string name="moving_now">Only the sound while the car drives. The picture is back when it stands.</string>
+    <string name="full_screen">Videos start full screen</string>
+    <string name="full_screen_about">The whole car screen is for the video, without the page around it</string>
+    <string name="autoplay">Go on with another video</string>
+    <string name="autoplay_about">After a video comes what YouTube proposes</string>
+    <string name="background">Music beside other apps</string>
+    <string name="background_about">Songs go on beside Google Maps, with their lyrics on the media card. Videos pause until Autodroid is full screen.</string>
+    <string name="captions">Subtitles</string>
+    <string name="captions_about">Turned on for each video that comes with them</string>
+    <string name="turns">Next turn over the video</string>
+    <string name="turns_about">Shows how far and where to turn while Google Maps or Waze has a route</string>
+    <string name="turns_access">One step on the phone: Autodroid, Settings, \"Next turn over the video\", and let it read notifications</string>
+    <string name="resume">Pick up the last video</string>
+    <string name="resume_about">The next drive begins at the second where this one stopped. Switched off, it begins with the start page.</string>
+    <string name="lrclib">Fetch missing timings from LRCLIB</string>
+    <string name="lrclib_about">For lyrics that don\'t follow the song. Sends its title and artist to lrclib.net, a free service that isn\'t YouTube\'s.</string>
+    <string name="wifi_only">Downloads on Wi-Fi alone</string>
+    <string name="wifi_only_about">What you add on mobile data starts later, on Wi-Fi</string>
+    <string name="group_playback">Playback</string>
+    <string name="group_ads">Ads and sponsors</string>
+    <string name="group_car">On the car screen</string>
+    <string name="settings">Settings</string>
+    <string name="more_settings">All settings</string>
+    <string name="more_settings_how">They are in Autodroid on the phone, behind the gear</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="back_10">10 seconds back</string>
+    <string name="ahead_10">10 seconds ahead</string>
+    <string name="seconds">%1$d s</string>
+    <string name="playback_options">Playback options</string>
+    <string name="audio_track">Spoken language</string>
+    <string name="search_hint">Say or type what to look for</string>
+    <string name="places">Browse</string>
+    <string name="back_to">Next: %1$s</string>
+    <string name="now_tap">Tap to go there now</string>
+    <string name="gestures">Gestures</string>
+    <string name="tip_skip">Tap twice</string>
+    <string name="tip_skip_how">10 seconds back on the left, ahead on the right</string>
+    <string name="tip_drag">Drag sideways</string>
+    <string name="tip_drag_how">Winds: from edge to edge is the whole video</string>
+    <string name="tip_bar">Time bar</string>
+    <string name="tip_bar_how">Tap the video to see it, then tap a place on it</string>
+    <string name="no_network">No internet right now</string>
+    <string name="no_network_hint">The page comes back by itself. Is the phone\'s mobile data on?</string>
+    <string name="to_downloads">Show downloads</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_in_why">Your own subscriptions and playlists, in the car too</string>
+    <string name="signed_in">Signed in, on the phone and in the car</string>
+    <string name="sign_in_car">Signing in works on the phone</string>
+    <string name="sign_in_car_how">In Autodroid on the phone choose Browse, then Sign in. The car follows.</string>
+    <string name="signed_out">Nobody is signed in</string>
+    <string name="signed_out_hint">Sign in with Autodroid on the phone</string>
+    <string name="list_failed">YouTube didn\'t answer</string>
+    <string name="list_failed_hint">Is the phone online?</string>
+    <string name="list_empty">Empty so far</string>
+    <string name="list_empty_hint">Your account has no videos here</string>
+    <string name="playlist">This playlist</string>
+    <string name="playing_now">On now</string>
+    <string name="playlist_failed">The list isn\'t there yet</string>
+    <string name="playlist_failed_hint">Go back and open it again in a moment</string>
+    <string name="sent">On its way to the car screen</string>
+    <string name="waiting">Kept for the car: it plays once Autodroid is open there</string>
+    <string name="waiting_how">Choose Autodroid among the car\'s apps. If it\'s missing: in the phone\'s Android Auto settings, tap Version until the developer settings open, allow Unknown sources there and restart the phone.</string>
+    <string name="open_car_to_control">The controls work while Autodroid is open in the car</string>
+    <string name="no_link">There is no link in this</string>
+    <string name="cannot_show">This file can\'t be shown</string>
+    <string name="searching_in_car">The car looks for it</string>
+    <string name="search_waits">The search waits until Autodroid is open in the car</string>
+    <string name="downloads">Downloads</string>
+    <string name="download">Download</string>
+    <string name="download_this">Keep this video on the phone</string>
+    <string name="download_share">Download in Autodroid</string>
+    <string name="delete">Delete</string>
+    <string name="delete_ask">Delete \"%1$s\" from the phone?</string>
+    <string name="again">Try again</string>
+    <string name="no_downloads">Nothing downloaded</string>
+    <string name="no_downloads_hint">In any app on the phone, share a YouTube link and choose \"Download in Autodroid\"</string>
+    <string name="find_or_paste">Words or a YouTube link</string>
+    <string name="searching">Looking on YouTube…</string>
+    <string name="search_failed">YouTube didn\'t answer. Search once more.</string>
+    <string name="search_empty">YouTube has nothing for these words</string>
+    <string name="disk">%1$s in use, %2$s left</string>
+    <string name="size">%2$s, %1$d MB</string>
+    <string name="clip_ready">Ready to play</string>
+    <string name="clip_failed">Didn\'t work: %1$s</string>
+    <string name="clip_needs_wifi">Starts on Wi-Fi</string>
+    <string name="clip_running">%1$d%% loaded</string>
+    <string name="clip_queued">Its turn comes</string>
+    <string name="clip_added">Autodroid downloads it</string>
+    <string name="clip_already">It is on the list already</string>
+    <string name="clip_no_video">This link has no YouTube video</string>
+    <string name="clip_offline">Goes on once the phone is online</string>
+    <string name="clip_progress">%1$d%%, %2$d more to come</string>
+    <string name="why_space">the phone is full</string>
+    <string name="why_live">it is a live stream</string>
+    <string name="why_private">its owner keeps it private</string>
+    <string name="why_removed">it is no longer on YouTube</string>
+    <string name="why_refused">YouTube didn\'t hand it over</string>
+    <string name="channel_results">Finished downloads</string>
+    <string name="result_done">On the phone, ready for the car</string>
+    <string name="result_space">The phone is full, the download stopped</string>
+    <string name="result_failed">Download failed: %1$s</string>
+    <string name="channel_install">Problems with the installation</string>
+    <string name="wrong_install">The car won\'t show Autodroid</string>
+    <string name="wrong_install_how">Android Auto takes this app only when KingInstaller has installed it. Without that there is a player at most, and no picture.</string>
+    <string name="king_failed">KingInstaller didn\'t finish the job</string>
+    <string name="king_failed_how">Install the app with it once more. If you did that already, take another of its methods: Shizuku, or root.</string>
+    <string name="king_failed_xiaomi">Install it once more with KingInstaller\'s Shizuku method. Phones by Xiaomi, Redmi and POCO first need \"Install via USB\" and \"USB debugging (Security settings)\" switched on in the developer options.</string>
+    <string name="from_computer">Installed over a cable</string>
+    <string name="from_computer_how">Android Auto refuses what a computer (adb) installed. Uninstall Autodroid, then install the APK on the phone with KingInstaller.</string>
+    <string name="install_open_king">Open KingInstaller</string>
+    <string name="install_get_king">Get KingInstaller</string>
+    <string name="install_ignore">Don\'t tell me again</string>
+    <string name="channel_updates">New versions</string>
+    <string name="update_title">Autodroid %1$s is out</string>
+    <string name="update_text">Tap for the download, then install it with KingInstaller</string>
 </resources>

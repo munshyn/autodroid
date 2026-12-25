@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- A downloaded video, or a photo or video shared from the gallery, in the car. It has the same parts and functions as YouTube's player, as far as youtube.js uses them. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} - YouTube</title>
+<style>
+  body { margin: 0; background: #000; color: #fff; font: 12px/20px Roboto, Arial, sans-serif; overflow: hidden }
+  #player-container-id, #player, #movie_player, .html5-video-container { position: absolute; inset: 0 }
+  video, img { width: 100%; height: 100%; object-fit: var(--car-fit, contain) }
+  /* Filled to the edges, little would be left of what was taken upright. */
+  #player-container-id #movie_player :is(img, .upright) { object-fit: contain !important }
+  p { position: absolute; inset: 40% 10% auto; text-align: center; font-size: 20px; line-height: 1.4 }
+  footer { position: absolute; inset: auto 0 0; padding: 0 12px 4px; background: linear-gradient(transparent, #0009) }
+  .player-controls-bottom-left { position: relative }
+  player-time-display { display: block; text-shadow: 0 1px 3px #000000d9 }
+  .ytPlayerProgressBarHost { height: 24px; display: grid; align-items: center }
+  .ytPlayerProgressBarDragContainer { height: 4px; background: #ffffff4d }
+  #done { height: 100%; width: 0; background: #f00 }
+</style>
+<div id="player-container-id"><div id="player"><div id="movie_player" class="html5-video-player" data-id="{{id}}" data-title="{{title}}" data-author="{{channel}}" data-kind="{{kind}}">
+  <div class="html5-video-container"></div>
+  <p hidden>{{sorry}}</p>
+  <button class="player-middle-controls-prev-next-button" data-to="{{previous}}" hidden></button>
+  <button class="player-middle-controls-prev-next-button" data-to="{{next}}" hidden></button>
+  <footer>
+    <div class="player-controls-bottom-left"></div>
+    <player-time-display></player-time-display>
+    <div class="ytPlayerProgressBarHost"><div class="ytPlayerProgressBarDragContainer"><div id="done"></div></div></div>
+  </footer>
+</div></div></div>
+<script>
+  const player = document.getElementById('movie_player')
+  const { id, title, author, kind } = player.dataset
+  const photo = kind === 'photo'
+  const show = Object.assign(document.createElement(photo ? 'img' : 'video'), { src: '{{file}}' }, photo ? {} : { autoplay: true, playsInline: true, preload: 'auto' })
+  show.addEventListener('error', () => { document.querySelector('p').hidden = false })
+  document.querySelector('.html5-video-container').append(show)
+  // A photo is a video of no length to the rest.
+  const video = photo ? { paused: true, currentTime: 0, playbackRate: 1, addEventListener() {} } : show
+  document.querySelector('footer').hidden = photo
+  // Several shared together: one after the other.
+  const steps = [...document.querySelectorAll('button')], go = b => { if (b.dataset.to) location.replace(b.dataset.to) }
+  for (const b of steps) b.classList.toggle('icon-disable', !b.dataset.to)
+  video.addEventListener('ended', () => go(steps[1]))
+  const length = () => isFinite(video.duration) ? video.duration : 0
+  Object.assign(player, {
+    getPlayerState: () => video.ended ? 0 : video.paused ? 2 : 1,
+    getVideoData: () => ({ video_id: id, title, author }),
+    getCurrentTime: () => video.currentTime,
+    getDuration: length,
+    getPlaybackRate: () => video.playbackRate,
+    setPlaybackRate: rate => { video.playbackRate = rate },
+    setPlaybackQualityRange() {}, loadModule() {}, unloadModule() {}, nextVideo: () => go(steps[1]), previousVideo: () => go(steps[0]),
+    isMuted: () => video.muted,
+    unMute: () => { video.muted = false },
+  })
+  video.addEventListener('loadedmetadata', () => { if (video.videoHeight > video.videoWidth) video.classList.add('upright') })
+  if (window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title, artist: author })
+  const from = parseFloat(new URLSearchParams(location.search).get('t'))
+  if (from) video.addEventListener('loadedmetadata', () => { video.currentTime = from }, { once: true })
+
+  const two = n => String(n).padStart(2, '0')
+  const clock = s => { s = Math.floor(s); const m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ':' + two(m % 60) : m) + ':' + two(s % 60) }
+  const draw = () => {
+    document.querySelector('player-time-display').textContent = clock(video.currentTime) + ' / ' + clock(length())
+    document.getElementById('done').style.width = 100 * video.currentTime / (length() || 1) + '%'
+  }
+  for (const event of ['timeupdate', 'durationchange', 'seeked']) video.addEventListener(event, draw)
+  draw()
+</script>
