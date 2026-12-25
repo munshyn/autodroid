@@ -2,53 +2,74 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Location: only to look up which JAKIM prayer zone you're in. -->
+    <!-- The car's screen: YoutubeCarAppService. -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+
+    <!-- Whether the car drives: Speed. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
-    <!-- Lets Autodroid draw on the whole car screen (navigation-type app). -->
-    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <!-- Work that goes on without a screen: DownloadService, and the sound (MediaService), which Android 17 mutes otherwise. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
-    <!-- Car speed, so YouTube on the car screen only plays while the car is stopped. -->
-    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
+    <!-- Apps that this one has to see: for Install, and for the icons in TurnCard. -->
+    <queries>
+        <package android:name="com.example.kinginstaller" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+    </queries>
 
     <application
-        android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Autodroid">
+        android:theme="@style/AppTheme">
 
-        <!-- Tells Android Auto this app has a car screen. -->
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
 
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
+        <!-- On the phone -->
 
-        <!-- Phone screen (settings later). -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+        <activity android:name=".LoginActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".DownloadsActivity" />
+        <activity android:name=".PlayerActivity" />
+        <activity android:name=".SettingsActivity" />
 
-        <!-- "Share › Autodroid" from YouTube: plays the video on the car screen when parked. -->
-        <activity
-            android:name=".ShareToCarActivity"
-            android:exported="true"
-            android:label="Play on car screen"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        <!-- Share > Autodroid: links, photos and videos. It shows nothing but a toast. -->
+        <activity android:name=".ShareActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/app_name" android:theme="@style/Unseen">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- "Play … on Autodroid", said to the phone. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".DownloadShareActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/download_share" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -56,27 +77,29 @@
             </intent-filter>
         </activity>
 
-        <!-- Holds "Notification access" so Android shares YT Music's now-playing info and controls.
-             Autodroid never reads notifications. -->
-        <service
-            android:name=".data.MediaListenerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- Car screen. Registered as a NAVIGATION app so it gets the full screen with no Android Auto card. -->
-        <service
-            android:name=".car.AutodroidCarAppService"
-            android:exported="true">
+        <!-- For Android Auto. Only apps in this category may draw on the screen themselves. -->
+
+        <service android:name=".YoutubeCarAppService" android:exported="true">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
+        <service android:name=".MediaService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <provider android:name=".ThumbProvider" android:authorities="com.husny.autodroid.thumbs" android:exported="true" />
 
+        <!-- The turns of Google Maps and Waze, once the user allows it. -->
+        <service android:name=".NavListener" android:exported="true" android:label="@string/app_name" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -1,0 +1,44 @@
+/* YouTube's mobile site on a car screen. The script puts classes on <html>: car-watch (a video fills the screen),
+   car-strips (the car's buttons are up), car-noads. After a change of the site, look for the new names here first. */
+
+/* The car has its own way around: no top bar, tabs or sign-in links, and no gaps where they were. */
+ytm-mobile-topbar-renderer, ytm-pivot-bar-renderer, ytm-playlist-engagement-panel,
+a[href*="accounts.google.com"], ytm-button-renderer:has(> a[href*="accounts.google.com"]) { display: none !important }
+ytm-app { padding-top: 0 !important }
+ytm-feed-filter-chip-bar-renderer { top: 0 !important }
+
+/* An ad on the start page has a tile of its own, which would stay behind empty. */
+.car-noads :is(ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytm-companion-ad-renderer,
+  ytm-rich-item-renderer:has(ad-slot-renderer, ytm-promoted-sparkles-web-renderer)) { display: none !important }
+
+/* Titles have a fixed height, too low for the larger text here. */
+:is(.ytLockupMetadataViewModelTitle, .ytLockupMetadataViewModelHeadingReset, .media-item-headline, .media-item-metadata,
+  .YtmCompactMediaItemHeadline, .YtmCompactMediaItemSubhead, .YtmCompactMediaItemMetadataContent, .YtmCompactMediaItemHost,
+  .video-card-title, .video-card-subhead, .video-card-metadata,
+  .playlist-card-title, .playlist-card-subhead, .playlist-card-metadata) { max-height: none !important; height: auto !important }
+
+/* Small things to hit by accident at arm's length, and the filters above the feed made large enough to hit. */
+:is(.ytLockupMetadataViewModelMenuButton, .shortsLockupViewModelHostInlineMetadataMenu, .YtmCompactMediaItemMenu, ytm-menu-renderer),
+ytm-feed-filter-chip-bar-renderer :is(.more-drawer, ytm-chip-cloud-chip-renderer:has(.ytChipShapeOnlyIconPadding)) { display: none !important }
+ytm-feed-filter-chip-bar-renderer ytm-chip-cloud-chip-renderer { padding-block: 2px !important }
+ytm-feed-filter-chip-bar-renderer :is(.chip-container, .ytChipShapeChip) { height: 44px !important; min-height: 44px !important; padding: 0 18px !important }
+
+/* The video over everything. The boxes around it have sizes of their own, some of them 0. */
+.car-watch #player-container-id { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 99999 !important; background: #000 !important }
+.car-watch #player-container-id :is(#player, .html5-video-container) { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; padding: 0 !important }
+.car-watch #player-container-id :is(.html5-video-player, video) { width: 100% !important; height: 100% !important; top: 0 !important; left: 0 !important; object-fit: var(--car-fit, contain) !important }
+
+/* What the car's own buttons do already. */
+.car-watch player-top-controls { display: none !important }
+.car-watch :is(player-middle-controls, .ytwPlayerBottomControlsFullscreenButtonWrapper),
+.car-watch :is(player-middle-controls, .ytwPlayerBottomControlsFullscreenButtonWrapper) * { visibility: hidden !important }
+
+/* Time, progress and title come and go with the car's buttons, whatever the player thinks. */
+.car-watch #player-container-id :is(.ytPlayerProgressBarHost, player-time-display) { visibility: hidden !important }
+.car-watch.car-strips #player-container-id :is(.ytPlayerProgressBarHost, player-time-display) { visibility: visible !important }
+.car-title { display: none }
+.car-watch .car-title:not([hidden]) { display: block; visibility: hidden; position: absolute; inset: auto 10px 100% 0; pointer-events: none; color: #fff; font: 400 12px/1.3 Roboto, Arial, sans-serif; text-shadow: 0 1px 3px rgba(0, 0, 0, .85) }
+.car-watch.car-strips .car-title { visibility: visible }
+.car-title > div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left }
+.car-title > :first-child { font-size: 14px; font-weight: 500 }
+.car-title > :last-child { opacity: .8 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 15 would draw the app under the system's bars. This way out ends with targetSdk 36. -->
+    <style name="AppTheme" parent="Dark">
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

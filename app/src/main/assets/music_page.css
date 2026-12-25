@@ -1,0 +1,60 @@
+/* YouTube Music's page in the car and on the phone (approved look "Covers", December 2026): album covers first, on the
+   colour of the song that plays (--w1..--w3, set by musicWash). Tied to YouTube Music's web markup. */
+html { --w1: #26282b; --w2: #191a1c; --w3: #0d0e0f; --tile: 156px; --side: 16px; background: var(--w3) !important }
+/* The colour sits on a layer of its own, so scrolling does not paint it again. */
+html::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(135deg, var(--w1), var(--w2) 45%, var(--w3)) }
+body, ytmusic-app, ytmusic-app-layout, .background-gradient, #mini-guide-background, ytmusic-nav-bar { background: transparent !important }
+.immersive-background { display: none !important }
+#nav-bar-background { background: var(--w2) !important; border: 0 !important }
+.previous-items-button, .next-items-button { display: none !important }
+
+/* Moods: round and easy to hit. */
+ytmusic-chip-cloud-renderer { height: 64px !important; padding: 0 !important; margin: 0 0 0 var(--side) !important }
+ytmusic-chip-cloud-renderer #chips { margin: 0 !important; padding: 10px 0 !important; box-sizing: border-box }
+ytmusic-chip-cloud-chip-renderer { height: 44px !important; padding: 0 !important; margin: 0 10px 0 0 !important }
+ytmusic-chip-cloud-chip-renderer a { height: 44px !important; border-radius: 22px !important; padding: 0 18px !important }
+
+/* Shelves */
+ytmusic-carousel-shelf-renderer { margin-bottom: 12px !important }
+ytmusic-carousel-shelf-renderer #header-group { margin: 0 var(--side) !important; padding-top: 4px !important }
+ytmusic-carousel-shelf-basic-header-renderer .title { font-size: 25px !important }
+ytmusic-carousel { margin-top: 8px !important }
+ytmusic-carousel ytmusic-two-row-item-renderer { padding-left: var(--side) !important }
+ytmusic-two-row-item-renderer .title-group, ytmusic-two-row-item-renderer .title { display: block !important; max-height: none !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important }
+ytmusic-two-row-item-renderer .title a { display: inline !important }
+ytmusic-two-row-item-renderer .subtitle { display: block !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important }
+ytmusic-two-row-item-renderer .title { font-size: 18px !important; line-height: 24px !important; font-weight: 700 !important }
+
+/* Song lists (four to a column on YouTube's page) as covers side by side */
+ytmusic-carousel[num-items-per-column="4"] #items { grid-template-rows: calc(var(--tile) + 68px) !important; grid-template-columns: none !important; grid-auto-columns: calc(var(--tile) + 16px) !important; height: calc(var(--tile) + 68px) !important; padding-left: var(--side) !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer { flex-direction: column !important; align-items: flex-start !important; width: var(--tile) !important; height: calc(var(--tile) + 68px) !important; padding: 0 !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer :is(.left-items, .left-items ytmusic-thumbnail-renderer, yt-img-shadow, img) { width: var(--tile) !important; height: var(--tile) !important; margin: 0 !important; border-radius: 12px; object-fit: cover }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer :is(.flex-columns, .title-column, .secondary-flex-columns, .flex-column, .title) { flex: none !important; width: var(--tile) !important; height: auto !important; margin: 0 !important; padding: 0 !important; align-items: flex-start !important; justify-content: flex-start !important; text-align: left !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .flex-columns { flex-direction: column !important; margin-top: 10px !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .title { display: block !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .title, ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .title a { font-size: 19px !important; line-height: 25px !important; font-weight: 700 !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .title a { display: inline !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .secondary-flex-columns yt-formatted-string { display: block !important; width: var(--tile) !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: ellipsis !important; font-size: 16px !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .secondary-flex-columns yt-formatted-string > * { display: inline !important }
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .secondary-flex-columns .flex-column:nth-child(n+2) { display: none !important }
+/* The song's menu goes on the cover's corner, as on YouTube's own tiles. */
+ytmusic-carousel[num-items-per-column="4"] ytmusic-responsive-list-item-renderer .menu { position: absolute !important; top: 4px; right: 4px; margin: 0 !important; opacity: 1 !important; border-radius: 50%; background: rgba(0, 0, 0, .45) }
+
+/* The car: a bigger side menu, and the moods in the empty top row */
+@media (min-width: 700px) {
+  html { --tile: 184px; --side: 24px }
+  ytmusic-nav-bar ytmusic-logo { display: none !important }
+  ytmusic-nav-bar, ytmusic-nav-bar > * { pointer-events: none }
+  ytmusic-nav-bar :is(yt-icon-button, ytmusic-search-box, a, button) { pointer-events: auto }
+  ytmusic-browse-response ytmusic-chip-cloud-renderer { margin: -64px 150px 0 var(--side) !important; position: relative; z-index: 3 }
+  ytmusic-guide-signin-promo-renderer { display: none !important }
+  #mini-guide-renderer { background: rgba(0, 0, 0, .3) !important }
+  #mini-guide-renderer :is(ytmusic-guide-section-renderer, #items) { margin: 0 !important; padding-left: 0 !important; padding-right: 0 !important }
+  #mini-guide-renderer ytmusic-guide-entry-renderer { width: 64px !important; height: 84px !important; margin: 0 0 6px 4px !important; padding: 0 !important }
+  #mini-guide-renderer ytmusic-guide-entry-renderer:nth-of-type(n+4) { display: none !important }
+  #mini-guide-renderer tp-yt-paper-item { width: 64px !important; height: 84px !important; min-height: 0 !important; margin: 0 !important; padding: 15px 0 0 !important; box-sizing: border-box; border-radius: 14px !important }
+  #mini-guide-renderer yt-icon { width: 32px !important; height: 32px !important; margin: 0 auto !important }
+  #mini-guide-renderer yt-formatted-string { width: 64px !important; height: auto !important; margin: 4px 0 0 !important; font-size: 14px !important; font-weight: 600 !important; text-align: center !important }
+  #mini-guide-renderer ytmusic-guide-entry-renderer[active] tp-yt-paper-item { background: #f6ebd8 !important }
+  #mini-guide-renderer ytmusic-guide-entry-renderer[active] :is(yt-icon, yt-formatted-string) { color: #0b0c0d !important; fill: #0b0c0d !important }
+}

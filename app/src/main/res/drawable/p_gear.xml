@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone app icon (gear), from the approved phone design. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M9,12a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M10.300 3h3.400l.5 2.400 1.6.9 2.300-.8 1.7 3-1.8 1.600v1.8l1.8 1.600-1.7 3-2.300-.8-1.6.9-.5 2.400h-3.400l-.5-2.400-1.6-.9-2.300.8-1.7-3 1.8-1.600v-1.8L4.200 8.500l1.7-3 2.300.8 1.6-.9z" />
+</vector>

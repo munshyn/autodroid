@@ -3,78 +3,59 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Signing data stays outside git. One key for ever: Android only updates an app signed by the key it was installed with.
+val signing = Properties()
+rootProject.file("keystore.properties").takeIf { it.isFile }?.reader()?.use(signing::load)
 
 android {
     namespace = "com.husny.autodroid"
     compileSdk = 35
-
     defaultConfig {
-        applicationId = "com.husny.autodroid"
-        minSdk = 26
+        applicationId = namespace
+        minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.2.0"
+        versionCode = 30
+        versionName = "3.1.1"
     }
 
-    // Release key (kept out of git). Same key every time, so updates install over the old version.
-    val keystoreProps = Properties().apply {
-        val f = rootProject.file("keystore.properties")
-        if (f.exists()) f.inputStream().use { load(it) }
+    if (signing.isNotEmpty()) signingConfigs.create("own") {
+        storeFile = rootProject.file(signing.getProperty("storeFile"))
+        storePassword = signing.getProperty("storePassword")
+        keyAlias = signing.getProperty("keyAlias")
+        keyPassword = signing.getProperty("keyPassword")
     }
-    signingConfigs {
-        create("release") {
-            if (keystoreProps.isNotEmpty()) {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
-            }
-        }
+    buildTypes.named("release") {
+        signingConfig = signingConfigs.findByName("own")
+        // Drops the code and pictures nothing uses: most of the download library, which knows many more sites.
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "shrink.pro")
     }
 
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
-    }
-
+    // The download library calls Java APIs that Android 10 doesn't have: desugaring brings them along.
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility(17)
+        targetCompatibility(17)
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    buildFeatures {
-        compose = true
+    kotlinOptions.jvmTarget = "17"
+    buildFeatures.buildConfig = true
+    androidResources.generateLocaleConfig = true
+    packaging {
+        resources.excludes += setOf("**/*.proto", "**/*.kotlin_builtins", "**/*.kotlin_module", "META-INF/*.version", "META-INF/com/android/**", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/maven/**", "META-INF/androidx/**", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
+        // Compressed in the APK: a smaller download, and Android unpacks it once on install.
+        dex.useLegacyPackaging = true
     }
 }
 
 dependencies {
-    // Android Auto (Car App Library) - free, open source
-    implementation("androidx.car.app:app:1.7.0")
-    // Car speed on Android Auto (for parked-only video)
-    implementation("androidx.car.app:app-projected:1.7.0")
-
-    // Core + lifecycle
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.savedstate:savedstate-ktx:1.2.1")
-    implementation("androidx.activity:activity-compose:1.9.3")
-
-    // Jetpack Compose (used for both the phone screen and the car screen)
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.car.app:app:1.4.0") // the car's screens
+    implementation("androidx.webkit:webkit:1.12.1") // scripts that run before a page's own
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5") // links and search for downloads; GPL-3.0
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    debugImplementation("androidx.car.app:app-testing:1.4.0") // the fake car of LabActivity
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // android.jar only has stubs of it
 }
