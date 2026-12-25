@@ -6,10 +6,11 @@ import kotlin.math.roundToInt
 
 // The colour of a song's or video's cover, as the background of the car's lyrics and the phone's player.
 
-private const val NEUTRAL = 0xFF3A3D41.toInt()
+/** YouTube's own black, where there is no colour. */
+private const val BLACK = 0xFF0F0F0F.toInt()
 
-/** The colour that stands out in [pixels]: the mean of the hue with the most colour in it; grey for a cover with hardly any. */
-internal fun coverColor(pixels: IntArray): Int {
+/** The colour that stands out in [pixels]: the mean of the hue with the most colour in it; null for a cover with hardly any. */
+internal fun coverColor(pixels: IntArray): Int? {
     val weight = DoubleArray(12)
     val sum = Array(12) { DoubleArray(3) }
     for (p in pixels) {
@@ -26,7 +27,7 @@ internal fun coverColor(pixels: IntArray): Int {
         sum[i][0] += r * w; sum[i][1] += g * w; sum[i][2] += b * w
     }
     val i = weight.indices.maxBy { weight[it] }
-    if (weight[i] < pixels.size * 0.01) return NEUTRAL
+    if (weight[i] < pixels.size * 0.01) return null
     val (r, g, b) = sum[i].map { (it / weight[i]).roundToInt() }
     return rgb(r, g, b)
 }
@@ -47,17 +48,19 @@ internal fun shade(color: Int, value: Double): Int {
 
 private fun rgb(r: Int, g: Int, b: Int) = 0xFF shl 24 or (r shl 16) or (g shl 8) or b
 
-/** A cover's colour from light to dark. */
-internal class Wash(color: Int) {
-    val top = shade(color, 0.345)
-    val mid = shade(color, 0.25)
-    val low = shade(color, 0.13)
-    val deep = shade(color, 0.08)
+/** A cover's colour from light to dark; black without one. */
+internal class Wash(color: Int?) {
+    val top = of(color, 0.345)
+    val mid = of(color, 0.25)
+    val low = of(color, 0.13)
+    val deep = of(color, 0.08)
+
+    private fun of(color: Int?, value: Double) = if (color == null) BLACK else shade(color, value)
 
     fun gradient(o: GradientDrawable.Orientation) = GradientDrawable(o, intArrayOf(top, mid, low))
 }
 
-internal val PLAIN_WASH = Wash(NEUTRAL)
+internal val PLAIN_WASH = Wash(null)
 
 internal fun washOf(cover: Bitmap?): Wash = if (cover == null) PLAIN_WASH else runCatching {
     val small = Bitmap.createScaledBitmap(cover, 32, 32, true).let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }

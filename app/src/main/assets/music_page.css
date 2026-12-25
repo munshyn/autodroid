@@ -1,6 +1,6 @@
 /* YouTube Music's page in the car and on the phone (approved look "Covers", December 2026): album covers first, on the
-   colour of the song that plays (--w1..--w3, set by musicWash). Tied to YouTube Music's web markup. */
-html { --w1: #26282b; --w2: #191a1c; --w3: #0d0e0f; --tile: 156px; --side: 16px; background: var(--w3) !important }
+   colour of the song that plays (--w1..--w3, set by Page.wash), or YouTube's black. Tied to YouTube Music's web markup. */
+html { --w1: #0f0f0f; --w2: #0f0f0f; --w3: #0f0f0f; --tile: 156px; --side: 16px; background: var(--w3) !important }
 /* The colour sits on a layer of its own, so scrolling does not paint it again. */
 html::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(135deg, var(--w1), var(--w2) 45%, var(--w3)) }
 body, ytmusic-app, ytmusic-app-layout, .background-gradient, #mini-guide-background, ytmusic-nav-bar { background: transparent !important }
