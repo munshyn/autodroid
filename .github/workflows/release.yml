@@ -1,0 +1,71 @@
+# A tag such as v3.2.0 tests, builds, signs and publishes that version. The signing key comes from the repository's secrets:
+# KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. The tag's message becomes the release notes.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      # Android only updates an app with one signed by the same key, so a release with any other must not get out.
+      SIGNER: e4c56c20bf6f8dc3fbf3ee49df2857ef645c9a347d9cc49d5582f351fae794c9
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Is there anything to do?
+        id: check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          grep -qF "versionName = \"${TAG#v}\"" app/build.gradle.kts || { echo "::error::$TAG is not the versionName in app/build.gradle.kts"; exit 1; }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::$TAG is already published"
+          elif [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The signing key's secrets are missing, see the top of release.yml"; exit 1
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v6
+        if: steps.check.outputs.go
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Tests
+        if: steps.check.outputs.go
+        run: |
+          node --test app/src/test/js/ads.test.mjs
+          ./gradlew testReleaseUnitTest
+
+      - name: Build and sign
+        if: steps.check.outputs.go
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          trap 'rm -f release.jks keystore.properties' EXIT
+          base64 -d <<< "$KEYSTORE_BASE64" > release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk Autodroid.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs Autodroid.apk | grep -qi "$SIGNER" || { echo "::error::Signed with another key"; exit 1; }
+
+      - name: Publish
+        if: steps.check.outputs.go
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          gh release create "$TAG" Autodroid.apk --title "Autodroid ${TAG#v}" --notes "$(git tag -l --format='%(contents)' "$TAG")" --verify-tag

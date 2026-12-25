@@ -2,78 +2,167 @@
 
 <h1 align="center">Autodroid</h1>
 
-<p align="center">YouTube and YouTube Music on your Android Auto screen, with Google Maps beside them.</p>
+<p align="center">YouTube, YouTube Music with lyrics, and other websites on your Android Auto screen.</p>
 
-<p align="center"><a href="https://github.com/munshyn/autodroid/raw/main/releases/Autodroid-2.3.1.apk"><b>⬇ Download Autodroid 2.3.1 (APK, 9.9 MB)</b></a></p>
+<p align="center">
+  <a href="https://github.com/munshyn/autodroid/releases/latest/download/Autodroid.apk"><b>⬇ Download the latest APK</b></a> (1.4 MB)
+  &nbsp;·&nbsp; <a href="#installing">How to install it</a>
+  &nbsp;·&nbsp; <a href="https://github.com/munshyn/autodroid/releases">All versions</a>
+</p>
 
-It shows YouTube's mobile site on the car screen and turns the phone into a remote control.
+<p align="center"><a href="https://github.com/munshyn/autodroid/actions/workflows/ci.yml"><img src="https://github.com/munshyn/autodroid/actions/workflows/ci.yml/badge.svg" alt="CI"></a></p>
+
+![A video on the car screen](docs/screens/car-video.jpg)
 
 > [!WARNING]
 > Video keeps playing while the car moves. It is meant for passengers: a driver watching video is dangerous and may be
 > illegal. To hide the picture while moving, turn on **Audio only while the car is moving** in the phone settings.
 
-<p align="center"><img src="docs/screens/car-map-video.png" width="720" alt="Google Maps following the car beside a YouTube video"></p>
+## On the car screen
 
-## Google Maps beside the video
+| YouTube Music with lyrics | Any website |
+|---|---|
+| ![Lyrics beside the cover](docs/screens/car-lyrics.jpg) | ![Vimeo on the car screen](docs/screens/car-website.jpg) |
 
-The map button on the car screen puts Google Maps next to YouTube. It is Google Maps' web page, following the phone's
-GPS, because Android Auto can't show the real Maps app next to another navigation app.
+- **YouTube**, with your subscriptions, history and playlists if you sign in once on the phone. Ads are blocked and
+  sponsor segments skipped.
+- **YouTube Music**: the lyrics move along with the song when it has timed ones, and the background takes the cover's
+  colour. If the timing is missing, **Find missing timings on LRCLIB** in the phone settings can look it up; that sends
+  the song and artist name to lrclib.net.
+- **Other websites**: share a page to Autodroid and tap its video, and it fills the screen. Most ads are blocked. Films
+  with copy protection, such as Netflix or Astro Go, are not supported, and there is no keyboard to log in with.
+- **Your own photos and videos**, shared from the phone's gallery (up to 2 GB each).
+- **Downloads** for places without a signal.
+- **Controls**: tap twice to skip 10 seconds, drag sideways to wind, or use the steering wheel's buttons.
 
-- Laid out like Google Maps on Android Auto, for a car only: a full map, **Search**, a trip card with time, distance and
-  arrival, **Start**, and **Re-center** after you move the map. It asks for a fresh route every 4 minutes.
-- A name several places share ("Petronas") shows a list to pick from.
-- **No voice and no turn arrows from this map.** For those, also start the route in the Maps app on the phone: its next
-  turn then shows on the map (phone settings › **On-screen navigation**, allow notification access) and it speaks.
-- Phone settings: dark, light or satellite; left or right; small, medium or large; traffic on or off.
-- A drag goes to the side you tapped last: Android Auto doesn't tell the app where a drag happens.
+### Beside Google Maps
 
-## YouTube Music with lyrics
+- **Songs go on** when you open Google Maps. Android Auto's media card then shows the line being sung.
+- **Videos are full screen only.** They pause in the split screen or behind another app, and go on when Autodroid is
+  full screen again.
+- **Turns over the video**: allow notification access under **On-screen navigation** in the phone settings, and start the
+  route on the phone.
 
-**Go to › YouTube Music** on the car screen. While a song plays, its lyrics move along line by line; tap them to get back
-to the page. They are YouTube Music's own, asked from `music.youtube.com` (two small requests per song). Some songs only
-have plain lyrics there: drag to scroll them, or turn on **Find missing timings on LRCLIB** in the phone settings, which
-sends the song and artist name to lrclib.net. YouTube Music shows its own ads unless your account has Premium.
+## On the phone
 
-## The phone is the remote
+| Remote | Browse | Settings |
+|---|---|---|
+| ![Remote](docs/screens/phone-remote.jpg) | ![Browse](docs/screens/phone-browse.jpg) | ![Settings](docs/screens/phone-settings.jpg) |
 
-<p align="center"><img src="docs/screens/phone-app.png" width="820" alt="The phone app: remote, player, car map and browse"></p>
+**Remote** controls what plays in the car. In **Browse**, tap a video or a song and it plays in the car. From any other
+app, use **Share › Autodroid**.
 
-- **Remote**: what plays in the car, with seek, previous, play and next, and the car's map: show or hide it, send a
-  destination, start, stop and zoom. Tap the song for quality, speed and aspect; tap **Car map** for bigger buttons.
-- **Browse**: YouTube or YouTube Music. Tap a video or a song and it plays in the car.
-- **Share › Autodroid** from YouTube, YouTube Music or a place in Google Maps.
-
-## Also
-
-- Subscriptions, history and playlists; sign in once on the phone (optional).
-- Double tap to skip 10 s, drag sideways to seek; steering wheel buttons work.
-- Blocks ads in YouTube videos and skips sponsor segments. Downloads videos to watch offline.
-- The sound carries on when you open the full Google Maps app.
+The pictures are from an emulator; in the car, Android Auto adds its own bar and buttons.
 
 ## Installing
 
-Android Auto only lists the app if the phone recorded it as installed from the Play Store **by the phone's own
-installer**. A plain tap on the APK or `adb install` isn't enough, and every update must go the same way.
+Android Auto only shows apps that the phone has on record as installed from the Play Store. Autodroid isn't in the Play
+Store, so [KingInstaller](https://github.com/fcaronte/KingInstaller), a free app by someone else, has to install it.
+**Opening the APK the normal way isn't enough**: the car then shows no Autodroid, or just a media player without a picture.
 
-**From a PC** (works on Android 14), with Wireless debugging on:
+### 1. Get both files on the phone
+
+1. Download [KingInstaller](https://github.com/fcaronte/KingInstaller/releases/latest) and install it normally.
+2. Download [Autodroid.apk](https://github.com/munshyn/autodroid/releases/latest/download/Autodroid.apk), but **don't open it**.
+
+If a download stops at 99%, the browser is usually waiting for you: open its downloads list and choose **Keep** or
+**Download anyway**.
+
+### 2. Install Autodroid with KingInstaller
+
+1. Open KingInstaller and leave **all its switches off**.
+2. Pick `Autodroid.apk` and tap **Install**.
+3. Confirm with **Install** or **Update** on the phone's own screen. If the phone offers another app store, decline.
+
+### 3. Check it
+
+Look up Autodroid in KingInstaller's app checker:
+
+| Field | Must say |
+|---|---|
+| Installed by | Play Store (`com.android.vending`) |
+| Requested by | the phone's package installer, **not** `com.android.shell` |
+
+If both are right, go to step 5.
+
+### 4. If the check fails: the Shizuku method
+
+Shizuku gives KingInstaller the rights it needs, without root. **Not for Samsung phones**: according to KingInstaller only
+the normal method above works there.
+
+1. Install [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next/releases), which KingInstaller recommends.
+2. In the phone's settings, tap the build number seven times to get **Developer options**, and turn on **Wireless
+   debugging** there. It needs Wi-Fi.
+3. In Shizuku, choose to start by wireless debugging, pair with the code the phone shows, and tap **Start**.
+4. In KingInstaller, turn on **Shizuku Trick**, allow what it asks, and install `Autodroid.apk` again.
+5. Repeat the check in step 3.
+
+Xiaomi, Redmi and POCO phones also need **Install via USB** and **USB debugging (Security settings)** in the developer
+options. KingInstaller has a root method too; rooting a phone just for this isn't worth the risk.
+
+### 5. Show it in the car
+
+1. In the phone's Android Auto settings, open **Customise launcher** and tick Autodroid.
+2. Connect to the car and open **Autodroid** from its app list, not from the media card.
+
+### Updating
+
+Autodroid tells you when there is a new version. **Install every update with KingInstaller too**, the same way as the
+first time. Don't uninstall the old version, and you stay signed in.
+
+### Something wrong?
+
+| What you see | What to do |
+|---|---|
+| Autodroid is missing in the car, or there is only a media list without a picture | Install it again with KingInstaller and check it (steps 2 to 4). Then force-stop Android Auto on the phone and reconnect. |
+| Still missing | In Android Auto's settings, tap **Version** until the developer settings open, allow **Unknown sources** there and restart the phone. |
+| A video won't play beside Google Maps | That is on purpose: videos are full screen only. Songs do play. |
+| No turns over the video | Allow notification access, and start the route on the phone, not on the car screen. |
+| A video on a website doesn't start | Wait until the page has loaded and tap it again. |
+| Black screen | Disconnect, force-stop Android Auto on the phone, reconnect. |
+| Can't sign in on the car screen | Sign in on the phone; the car uses the same account. |
+
+**Tried on:** Android 14 (Sony Xperia 1 IV) and Android 17 (vivo X300). Other phones may need the other method. A later
+Android or Android Auto update can break this.
+
+<details>
+<summary>Installing from a Windows PC instead</summary>
+
+This worked on Android 14, but not on Android 17. Turn on **Wireless debugging** on the phone, then:
 
 ```powershell
-.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid-2.3.1.apk
+.\install-to-phone.ps1 -Phone <ip>:<port> -Apk .\Autodroid.apk
 ```
 
-**On the phone only:** install the APK with [KingInstaller](https://github.com/fcaronte/KingInstaller). Try it with all
-methods off first, then its Shizuku method.
-
-Then open Android Auto settings › **Customise launcher** and tick Autodroid. More help: [CAR_SETUP.md](CAR_SETUP.md).
+</details>
 
 ## Building
 
-JDK 17 and the Android SDK. `gradlew.bat testReleaseUnitTest` runs the tests. `gradlew.bat assembleRelease` needs your
-own signing key, described in a `keystore.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
+You need JDK 17 and the Android SDK.
+
+```shell
+./gradlew testReleaseUnitTest assembleDebug
+node --test app/src/test/js/ads.test.mjs
+```
+
+`assembleRelease` signs the APK if there is a `keystore.properties` file with `storeFile`, `storePassword`, `keyAlias` and
+`keyPassword`. Never commit it or the key.
+
+GitHub Actions runs the tests and builds the app on every push and pull request. To release a version, raise
+`versionCode` and `versionName` in `app/build.gradle.kts`, then push a tag whose message is the release notes:
+
+```shell
+git tag -a v3.2.0 -m "What is new"
+git push origin v3.2.0
+```
+
+That needs the signing key in the repository's secrets, see [release.yml](.github/workflows/release.yml).
 
 ## License
 
-[GPL-3.0](LICENSE). Autodroid contains code from YT Auto 1.13 (© 2026 Evandro Begati, GPL-3.0), changed since December
-2026, and uses NewPipeExtractor (GPL-3.0) for downloads and the Barlow typeface (SIL Open Font License 1.1).
+[GPL-3.0](LICENSE). Autodroid is based on [YT Auto](https://github.com/begati/yt-auto) 1.13 (© 2026 Evandro Begati,
+GPL-3.0), with most of the code rewritten in December 2026. It uses
+[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0) for downloads and the Barlow typeface (SIL
+Open Font License 1.1).
 
 Not affiliated with Google, YouTube or Android Auto.
