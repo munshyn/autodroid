@@ -1,6 +1,6 @@
 # Builds Autodroid and opens the phone's own installer for it, marked as installed from the Play Store.
 # Android Auto only lists the app when the phone's system installer starts the install (a plain
-# `adb install` is rejected), so you tap Update on the phone to finish.
+# `adb install` is rejected), so you tap Update on the phone to finish. Works on Android 14, not on 17: use KingInstaller there, see README.md.
 #
 # Usage (phone on the same Wi-Fi, Wireless debugging on):
 #   .\install-to-phone.ps1 -Phone 192.168.1.20:41234                  builds, then installs

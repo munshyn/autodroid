@@ -15,6 +15,9 @@
 /backup/
 /.kotlin/
 
-# Azan audio is not shared; add your own at app/src/main/res/raw/azan_default.mp3
+# Private audio from version 1
 /Adzan*.mp3
 /app/src/main/res/raw/azan_default.mp3
+
+# APKs are on the Releases page
+/releases/
