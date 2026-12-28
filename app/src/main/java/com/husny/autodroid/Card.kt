@@ -8,6 +8,7 @@ import android.content.Intent
 import android.media.MediaMetadata
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 
 // Android Auto's media card: what it shows beside Google Maps (or any other app), and the service that lets it sound.
@@ -20,50 +21,115 @@ private const val CARD_LETTERS = 24
 internal const val SONG_TITLE = "com.husny.autodroid.TITLE"
 internal const val SONG_ARTIST = "com.husny.autodroid.ARTIST"
 
+/** The card's two lines from [ms] on; none: the song's title and artist. */
+internal data class CardStep(val ms: Long, val first: String, val second: String)
+
 /**
- * The card's two lines for the lyric [line] being sung: the line, going on in the second one when it is long, else over
- * the song's name. Between lines (blank) the song's title and artist.
+ * All that the card shows during a song with [words]: the line being sung over the next one. A long line takes both, and if it is longer still
+ * its rest follows while it is sung. Nothing for words without times.
  */
-internal fun cardText(line: String, title: String, artist: String): Pair<String, String> {
-    if (line.isBlank()) return title to artist
-    if (line.length <= CARD_LETTERS) return line to listOf(title, artist).filter { it.isNotEmpty() }.joinToString(" · ")
-    val cut = line.lastIndexOf(' ', CARD_LETTERS).takeIf { it > 0 } ?: return line to ""
-    return line.substring(0, cut) to line.substring(cut + 1)
+internal fun cardSteps(words: List<LyricLine>?): List<CardStep> {
+    if (words == null || !isTimed(words)) return emptyList()
+    return words.flatMapIndexed { n, line ->
+        val next = words.getOrNull(n + 1)
+        if (line.text.isBlank()) return@flatMapIndexed listOf(CardStep(line.ms, "", ""))
+        val rows = rows(line.text).chunked(2)
+        val letters = line.text.length
+        var sung = 0
+        rows.map { row ->
+            // Without a next line nobody knows how long this one is sung: about 14 letters a second.
+            val long = next?.let { it.ms - line.ms } ?: (letters * 70L)
+            CardStep(line.ms + long * sung / letters, row[0], row.getOrNull(1) ?: next?.text.orEmpty()).also { sung += row.sumOf(String::length) }
+        }
+    }
 }
 
-// The page reports its position twice a second and the car takes a moment to draw: a line goes up this much early.
+/** [text] in rows that fit the card, broken between words. */
+private fun rows(text: String): List<String> {
+    val rows = ArrayList<String>()
+    for (word in text.trim().split(Regex("\\s+"))) {
+        val last = rows.lastOrNull()
+        if (last != null && last.length + 1 + word.length <= CARD_LETTERS) rows[rows.lastIndex] = "$last $word" else rows += word
+    }
+    return rows
+}
+
+// The car takes a moment to draw: a line goes up this much early.
 private const val CARD_LEAD_MS = 300L
+// Faster than this the card only flickers.
+private const val CARD_MIN_MS = 800L
 
-/** The line of [words] sung at [ms], blank without times. */
-internal fun cardLine(words: List<LyricLine>?, ms: Long): String =
-    if (words == null || !isTimed(words)) "" else words.getOrNull(lineAt(words, ms + CARD_LEAD_MS))?.text.orEmpty()
-
-/** The shared session's metadata: a video or song, and the lyric line over its title. Main thread only. */
+/**
+ * The shared session's metadata: a video or song, and its words in place of its name. Main thread only. It keeps the song's time itself between
+ * the page's reports: Android slows the timers of a page that nobody sees, and the words came late or stood still.
+ */
 internal object Card {
+    private val ui by lazy { Handler(Looper.getMainLooper()) }
     private var song: MediaMetadata? = null
-    private var line = ""
+    private var words: List<LyricLine>? = null
+    private var steps = emptyList<CardStep>()
+    private var shown: CardStep? = null
+    private var ms = 0L
+    private var since = 0L
+    private var going = false
+    private val turn = Runnable { turn() }
+
+    private fun now() = SystemClock.elapsedRealtime()
+    private fun position() = if (going) ms + now() - since else ms
 
     fun show(meta: MediaMetadata?) {
-        if (meta?.getString(MediaMetadata.METADATA_KEY_TITLE) != song?.getString(MediaMetadata.METADATA_KEY_TITLE)) line = ""
+        if (meta?.getString(MediaMetadata.METADATA_KEY_TITLE) != song?.getString(MediaMetadata.METADATA_KEY_TITLE)) { words(null); shown = null; ui.removeCallbacks(turn) }
         song = meta
         push()
     }
 
-    fun line(text: String) {
-        if (text == line) return
-        line = text
-        push()
+    private fun words(lines: List<LyricLine>?) {
+        if (lines === words) return
+        words = lines
+        steps = cardSteps(lines)
+    }
+
+    /** The song is at [at] now. No [lines]: its name stays. */
+    fun sing(lines: List<LyricLine>?, at: Long) {
+        words(lines)
+        ms = at
+        since = now()
+        going = Now.playing
+        turn()
+    }
+
+    fun plays(on: Boolean) {
+        ms = position()
+        since = now()
+        going = on
+        turn()
+    }
+
+    private var pushedAt = 0L
+
+    private fun turn() {
+        ui.removeCallbacks(turn)
+        val at = position() + CARD_LEAD_MS
+        val n = steps.indexOfLast { it.ms <= at }
+        val step = steps.getOrNull(n)?.takeIf { it.first.isNotEmpty() }
+        if (step != shown) {
+            val wait = CARD_MIN_MS - (now() - pushedAt)
+            if (wait > 0 && shown != null && step != null) { ui.postDelayed(turn, wait); return }
+            shown = step
+            pushedAt = now()
+            push()
+        }
+        val next = steps.getOrNull(n + 1)
+        if (going && next != null) ui.postDelayed(turn, (next.ms - at).coerceAtLeast(20))
     }
 
     private fun push() {
         val m = song
-        if (m == null || line.isBlank()) return Car.session?.setMetadata(m) ?: Unit
-        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
-        val (first, second) = cardText(line, title, artist)
+        val step = shown
+        if (m == null || step == null) return Car.session?.setMetadata(m) ?: Unit
         Car.session?.setMetadata(
-            MediaMetadata.Builder(m).putString(MediaMetadata.METADATA_KEY_TITLE, first).putString(MediaMetadata.METADATA_KEY_ARTIST, second)
-                .putString(SONG_TITLE, title).putString(SONG_ARTIST, artist).build(),
+            MediaMetadata.Builder(m).putString(MediaMetadata.METADATA_KEY_TITLE, step.first).putString(MediaMetadata.METADATA_KEY_ARTIST, step.second)
+                .putString(SONG_TITLE, m.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()).putString(SONG_ARTIST, m.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()).build(),
         )
     }
 }

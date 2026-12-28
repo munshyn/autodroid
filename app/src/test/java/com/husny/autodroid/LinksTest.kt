@@ -49,15 +49,33 @@ class LinksTest {
         assertEquals("nothing but websites", yt, Links.page("site:javascript:alert(1)"))
     }
 
-    @Test fun adsOfWebsites() {
-        for (h in listOf("doubleclick.net", "securepubads.g.DOUBLECLICK.net", "ib.adnxs.com")) assertTrue(h, AdHosts.has(h))
-        for (h in listOf(null, "", "net", "notdoubleclick.net", "www.astro.com.my", "imasdk.googleapis.com", "dai.google.com", "player.vimeo.com", "www.youtube.com")) assertFalse(h, AdHosts.has(h))
+    @Test fun websitesTyped() {
+        for ((typed, page) in mapOf(" vimeo.com " to "https://vimeo.com", "http://a.example/x?y=1" to "https://a.example/x?y=1", "HTTPS://WWW.a.my" to "https://WWW.a.my", "a.example:8443/b" to "https://a.example:8443/b", "موقع.وزارة" to "https://موقع.وزارة"))
+            assertEquals(page, Links.typedSite(typed))
+        for (words in listOf("", "vimeo", "some words.com", "3.14", "me@mail.com", "javascript:alert(1.xx)", "file:///a.txt", "https://", "a..com", "Ph.D", ".com")) assertNull(words, Links.typedSite(words))
+        assertEquals("https://www.google.com/search?q=a+%26+b", Links.searchWeb(" a & b "))
+        assertEquals("https://www.vimeo.com/", Links.start("https://www.Vimeo.com/123?x#y"))
+        assertEquals("vimeo.com/123", Links.short("https://www.vimeo.com/123"))
+        assertEquals("vimeo.com", Links.short("https://vimeo.com/"))
+    }
+
+    @Test fun keptSites() {
+        val one = KeptSites.with(null, "https://www.vimeo.com/123", " Vi\tmeo\n")
+        val two = KeptSites.with(one, "https://archive.org/details/x", "")
+        assertEquals(listOf("archive.org" to "https://archive.org/", "Vi meo" to "https://www.vimeo.com/"), KeptSites.read(two).map { it.name to it.url })
+        assertTrue(KeptSites.has(two, "https://m.vimeo.com/other") && !KeptSites.has(two, "https://notvimeo.com/"))
+        assertEquals("kept once", 2, KeptSites.read(KeptSites.with(two, "https://vimeo.com/", "Vimeo")).size)
+        assertEquals(listOf("archive.org"), KeptSites.read(KeptSites.without(two, "https://vimeo.com/9")).map { it.name })
+        assertTrue(KeptSites.read("nonsense\n\n").isEmpty() && KeptSites.read(null).isEmpty())
     }
 
     @Test fun whatAWebsiteTells() {
         val n = SiteNews.of("""{"frame":"a","video":true,"on":true,"at":5,"length":-3,"rate":0,"title":" T ","art":"file:///x"}""")!!
         assertEquals(listOf<Any>(5.0, 0.0, 1f, "T", ""), listOf(n.at, n.length, n.rate, n.title, n.art))
         for (none in listOf(null, "", "{", "{}")) assertNull(none, SiteNews.of(none))
+        assertNull("no text box", n.field)
+        val box = SiteNews.of("""{"frame":"a","field":"","words":"dune"}""")!!
+        assertEquals(listOf("", "dune"), listOf(box.field, box.words))
     }
 
     @Test fun theGalleryHasVideosNames() {
@@ -79,5 +97,12 @@ class LinksTest {
         assertEquals("tz=Asia.KL&f5=20000", Page.autoplay("f5=30000&tz=Asia.KL", true))
         assertEquals("f5=30000", Page.autoplay(null, false))
         assertEquals("f5=20000", Page.autoplay("f5=nonsense", true))
+    }
+
+    @Test fun whatTheBrowserCallsItself() {
+        val own = "Mozilla/5.0 (Linux; Android 17; V2515 Build/X; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/145.0.0.0 Mobile Safari/537.36"
+        assertEquals("a tablet", own.replace("Mobile ", ""), Page.agent(own, Links.MUSIC))
+        assertEquals(own.replace("; wv", ""), Page.agent(own, "https://films.example/"))
+        assertEquals(own, Page.agent(own, Links.YOUTUBE))
     }
 }

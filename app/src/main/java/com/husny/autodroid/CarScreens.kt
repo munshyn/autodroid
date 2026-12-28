@@ -16,7 +16,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
-// The lists that Android Auto shows over the page: settings, places to go, downloads, a playlist, the search.
+// The lists that Android Auto shows over the page: settings, downloads, a playlist, the search.
 
 /** A screen of rows under [title]. */
 internal abstract class ListScreen(ctx: CarContext) : Screen(ctx) {
@@ -43,64 +43,36 @@ private fun CarContext.glyph(id: Int) = CarIcon.Builder(IconCompat.createWithRes
 
 private fun Screen.toast(text: Int) = CarToast.makeText(carContext, text, CarToast.LENGTH_LONG).show()
 
-/** [url] is the page under it; its video has these audio [tracks], the one that plays first. */
-internal class SettingsScreen(
-    ctx: CarContext, private val url: String, private var tracks: List<String>, private val go: (String) -> Unit, private val playlist: () -> Unit, private val track: (String) -> Unit,
-) : ListScreen(ctx) {
+/** The settings: the same list wherever it is opened from, one row for each app and one for what they share. */
+internal class SettingsScreen(ctx: CarContext) : ListScreen(ctx) {
     override val title get() = say(R.string.settings)
+    override fun ItemList.Builder.fill() = Settings.GROUPS.forEach { g -> row(say(g.title), icon = g.icon, opens = true) { screenManager.push(GroupScreen(carContext, g)) } }
+}
+
+internal class GroupScreen(ctx: CarContext, private val group: Settings.Group) : ListScreen(ctx) {
+    override val title get() = say(group.title)
 
     override fun ItemList.Builder.fill() {
-        row(say(R.string.places), icon = R.drawable.ic_video_library, opens = true) { screenManager.push(PlacesScreen(carContext, go)) }
-        if (Links.isWatch(url)) {
-            if (!Links.isOffline(url)) row(say(R.string.download_this), icon = R.drawable.ic_download) { toast(Shelf.ask(carContext, Links.video(url)).text) }
-            if (Links.list(url) != null) row(say(R.string.playlist), icon = R.drawable.ic_video_library, opens = true, act = playlist)
-        }
-        if (tracks.isNotEmpty()) row(say(R.string.audio_track), tracks[0], R.drawable.ic_headphones, true) {
-            screenManager.push(PickScreen(carContext, say(R.string.audio_track), tracks, 0) { i ->
-                track(tracks[i])
-                tracks = listOf(tracks[i]) + tracks.filterIndexed { n, _ -> n != i }
-                invalidate()
-            })
-        }
-        for ((key, icon) in Settings.IN_CAR) Settings.choice(key)?.let { choice(it, icon) } ?: switch(Settings.switch(key), icon)
-        row(say(R.string.gestures), icon = R.drawable.ic_forward_10, opens = true) { screenManager.push(GesturesScreen(carContext)) }
-        row(say(R.string.more_settings), icon = R.drawable.ic_smartphone) { toast(R.string.more_settings_how) }
+        for (key in group.keys) Settings.choice(key)?.let { c ->
+            row(say(c.title), c.name(carContext, Settings.pick(carContext, c)), Settings.icon(key), true) { screenManager.push(PickScreen(carContext, c)) }
+        } ?: switch(Settings.switch(key))
+        if (group.title == R.string.youtube) row(say(R.string.gestures), icon = R.drawable.ic_forward_10, opens = true) { screenManager.push(GesturesScreen(carContext)) }
     }
 
-    private fun ItemList.Builder.choice(c: Choice, icon: Int) {
-        val now = Settings.pick(carContext, c)
-        row(say(c.title), c.name(carContext, now), icon, true) {
-            screenManager.push(PickScreen(carContext, say(c.title), c.names(carContext), c.values.indexOf(now)) { Settings.put(carContext, c, c.values[it]); invalidate() })
-        }
-    }
-
-    private fun ItemList.Builder.switch(s: Switch, icon: Int) = row(say(s.title), icon = icon, more = {
-        setToggle(Toggle.Builder { on ->
-            Settings.set(carContext, s.key, on)
-            // Android's own screen for that is on the phone.
-            if (on && s.key == "navOverlay" && !Turns.allowed(carContext)) toast(R.string.turns_access)
-        }.setChecked(Settings.on(carContext, s.key)).build())
+    private fun ItemList.Builder.switch(s: Switch) = row(say(s.title), icon = Settings.icon(s.key), more = {
+        setToggle(Toggle.Builder { on -> Settings.set(carContext, s.key, on) }.setChecked(Settings.on(carContext, s.key)).build())
     })
 }
 
 /** One of [names]. */
 internal class PickScreen(ctx: CarContext, override val title: String, private val names: List<String>, private val now: Int, private val picked: (Int) -> Unit) : ListScreen(ctx) {
+    /** One of a setting's values. */
+    constructor(ctx: CarContext, c: Choice) : this(ctx, ctx.getString(c.title), c.names(ctx), c.values.indexOf(Settings.pick(ctx, c)), { Settings.put(ctx, c, c.values[it]) })
+
     override fun ItemList.Builder.fill() {
         names.forEach { row(it) }
         setSelectedIndex(now)
         setOnSelectedListener { picked(it); screenManager.pop() }
-    }
-}
-
-/** Where to go: YouTube Music, the downloads, and YouTube's pages. */
-internal class PlacesScreen(ctx: CarContext, private val go: (String) -> Unit) : ListScreen(ctx) {
-    override val title get() = say(R.string.places)
-
-    override fun ItemList.Builder.fill() {
-        row(say(R.string.youtube_music), icon = R.drawable.ic_headphones) { go(Links.MUSIC) }
-        row(say(R.string.downloads), icon = R.drawable.ic_download, opens = true) { screenManager.push(DownloadsScreen(carContext, go)) }
-        val icons = listOf(R.drawable.ic_home, R.drawable.ic_subscriptions, R.drawable.ic_history, R.drawable.ic_video_library)
-        Settings.HOME.run { values.zip(names(carContext)).zip(icons).forEach { (page, icon) -> row(page.second, icon = icon) { go(page.first) } } }
     }
 }
 
@@ -186,4 +158,11 @@ internal class SearchScreen(ctx: CarContext, private val found: (String) -> Unit
         return SearchTemplate.Builder(object : SearchTemplate.SearchCallback { override fun onSearchSubmitted(searchText: String) = search(searchText) })
             .setHeaderAction(Action.BACK).setItemList(list.build()).setShowKeyboardByDefault(true).build()
     }
+}
+
+/** The car's keyboard for a text box of a website, [what] it is for and the [words] in it. These aren't kept: they are the site's. */
+internal class TypeScreen(ctx: CarContext, private val what: String, private val words: String, private val fill: (String) -> Unit) : Screen(ctx) {
+    override fun onGetTemplate(): SearchTemplate = SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
+        override fun onSearchSubmitted(searchText: String) { screenManager.pop(); fill(searchText) }
+    }).setHeaderAction(Action.BACK).setSearchHint(what.ifEmpty { carContext.getString(R.string.search_hint) }).setInitialSearchText(words).setShowKeyboardByDefault(true).build()
 }

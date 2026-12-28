@@ -32,6 +32,7 @@ internal object Now {
         playing = on
         since = SystemClock.elapsedRealtime()
         Sound.playing(Car.app, on)
+        Card.plays(on)
         tell()
     }
 
@@ -115,7 +116,7 @@ internal object Now {
 internal class SongWords(private val ctx: Context, private val found: (List<LyricLine>) -> Unit) {
     private data class Song(val id: String, val title: String, val artist: String, val seconds: Int)
 
-    private var song: Song? = null
+    @Volatile private var song: Song? = null
     private var page: Pair<String, List<LyricLine>>? = null
     var lines: List<LyricLine>? = null
         private set
@@ -124,7 +125,13 @@ internal class SongWords(private val ctx: Context, private val found: (List<Lyri
     /** True if it is another song than before. */
     fun song(id: String, title: String, artist: String, ms: Long): Boolean {
         val new = Song(id, title, artist, (ms / 1000).toInt())
-        if (new.seconds <= 0 || new == song) return false
+        val old = song
+        if (new.seconds <= 0) return false
+        // The same song: its words stay. The page corrects the length while it loads, which only a search by it needs to know.
+        if (old != null && new.copy(seconds = old.seconds) == old) {
+            if (abs(new.seconds - old.seconds) > 2) { song = new; if (lines?.let(::isTimed) != true) look() }
+            return false
+        }
         song = new
         lines = null
         look()
@@ -141,15 +148,21 @@ internal class SongWords(private val ctx: Context, private val found: (List<Lyri
         lines = null
     }
 
-    // YouTube Music's own words; if they come without times LRCLIB may have them, if the user allows asking there.
+    // YouTube Music's own words; only if they come without times LRCLIB is asked, unless the user doesn't want that.
     private fun look() {
         val s = song ?: return
         val own = page?.takeIf { it.first == s.id }?.second ?: return
-        fun show(words: List<LyricLine>) { if (song == s) { lines = words; found(words) } }
+        fun show(words: List<LyricLine>) { if (song?.id == s.id) { lines = words; found(words) } }
         if (isTimed(own) || !Settings.on(ctx, "lyricsLrclib")) return show(own)
         thread {
-            val timed = lrclibLyrics(s.title, s.artist, s.seconds)
-            ctx.mainExecutor.execute { show(timed.ifEmpty { own }) }
+            // A car is often without a signal just then: it asks again while the song lasts.
+            for (wait in listOf(3, 10, 30, 0)) {
+                val timed = runCatching { lrclibLyrics(s.title, s.artist, s.seconds) }.getOrNull()
+                ctx.mainExecutor.execute { if (timed != null || lines == null) show(timed.orEmpty().ifEmpty { own }) }
+                if (timed != null || wait == 0) break
+                Thread.sleep(wait * 1000L)
+                if (song != s) break
+            }
         }
     }
 }

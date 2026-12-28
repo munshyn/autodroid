@@ -37,6 +37,9 @@ internal object Car {
     /** Where a video was left: its name and the second. */
     var left: Pair<String, Int>? = null
 
+    /** The phone's trackpad while it is open: a website's text box asks there for its words. */
+    var typing: ((what: String, words: String, fill: (String) -> Unit) -> Unit)? = null
+
     private var watching = false
 
     /** The session of the app, made at the first use. */
@@ -57,6 +60,26 @@ internal object Car {
     /** Whether what is asked for now plays at once: a video needs the car's screen, a song only the car. */
     fun ready(music: Boolean) = screen?.hasPage == true || music && (CardPlayer.live || connected == true)
 
+    /** The app is behind another one in the car, where it can't come forward by itself: somebody taps its media card there. */
+    val behind get() = screen?.takeIf { it.hasPage }?.let { !it.seen } ?: CardPlayer.live
+    /** The page that comes once the app is seen in the car. */
+    val upcoming get() = screen?.later ?: waiting
+
+    /** The song whose video was chosen on the phone while the app was behind. */
+    var turning: String? = null
+
+    /** Somebody chose [page]: whatever still waited is out of date. */
+    private fun choose(page: String) { waiting = null; turning = null; player.open(page) }
+
+    /** Whether the song's video is on, for the phone's switch; null for a song that has none. */
+    fun version(): Boolean? = if (CardPlayer.live) CardPlayer.version() else screen?.music?.version()
+
+    /** The song's video, or the song again. */
+    fun turn(video: Boolean) {
+        turning = null
+        if (CardPlayer.live) { waiting = null; if (video) turning = CardPlayer.song } else screen?.turn(video)
+    }
+
     /** Keeps [page] for the car's screen, and says so on the media card and the phone. */
     fun wait(page: String) {
         waiting = page
@@ -76,7 +99,8 @@ internal object Car {
     fun watch(ctx: Context) {
         if (watching) return
         watching = true
-        CarConnection(ctx.applicationContext).type.observeForever { connection(it != CarConnection.CONNECTION_TYPE_NOT_CONNECTED, Settings.on(ctx, "resumeOnReconnect")) }
+        app = ctx.applicationContext // the car may answer before there is a session
+        CarConnection(app).type.observeForever { connection(it != CarConnection.CONNECTION_TYPE_NOT_CONNECTED, Settings.on(app, "resumeOnReconnect")) }
     }
 
     /** For the lab, which has no car: nobody tells whether one is connected. */
@@ -85,7 +109,7 @@ internal object Car {
     /** The car came or went. Next time it begins at the start page, unless the user wants to go on where it stopped ([keep]). */
     fun connection(on: Boolean, keep: Boolean) {
         connected = on
-        if (on) return
+        if (on) return Ads.renew(app)
         val stopped = CardPlayer.live
         CardPlayer.release() // nothing plays on the phone itself
         if (session != null) Sound.stop()
@@ -95,6 +119,7 @@ internal object Car {
         }
         url = ""
         left = null
+        turning = null
         if (session == null) return
         Now.clear()
         if (waiting != null) session?.setPlaybackState(waitingState())
@@ -104,7 +129,7 @@ internal object Car {
     private fun find(words: String) {
         thread {
             val page = YouTubeData.first(words)?.let(Links::page) ?: Links.search(words)
-            app.mainExecutor.execute { player.open(page) }
+            app.mainExecutor.execute { choose(page) }
         }
     }
 
@@ -128,7 +153,7 @@ internal object Car {
         override fun onSkipToPrevious() = player.tell("previous()")
         override fun onSeekTo(pos: Long) = player.tell(Page.to(pos / 1000.0))
         override fun onCustomAction(action: String, extras: Bundle?) = player.tell(Page.by(if (action == REWIND) -10 else 10))
-        override fun onPlayFromMediaId(mediaId: String, extras: Bundle?) = player.open(Links.page(mediaId))
+        override fun onPlayFromMediaId(mediaId: String, extras: Bundle?) = choose(Links.page(mediaId))
         override fun onPlayFromSearch(query: String?, extras: Bundle?) { if (query.isNullOrBlank()) player.play() else find(query) }
     }
 

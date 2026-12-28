@@ -23,7 +23,18 @@ internal object CardPlayer : CarPlayer {
     private var web: WebView? = null
     private var client: Retry? = null
     private var words: SongWords? = null
-    private var song = ""
+    /** The one that plays. */
+    var song = ""
+        private set
+    private var askedFor = ""
+    private var hasVideo = "" // the last song that turned out to have one
+
+    /** As in [CarPage.version]; here it is always the song that plays. */
+    fun version(): Boolean? {
+        if (song.isEmpty()) return null
+        if (askedFor != song) { askedFor = song; tell("look()") }
+        return if (hasVideo == song) false else null
+    }
 
     val live get() = web != null
 
@@ -37,8 +48,7 @@ internal object CardPlayer : CarPlayer {
 
     override fun open(url: String) {
         if (Links.isMusic(url) && Car.connected != false) return start(url)
-        tell(Page.PAUSE)
-        Car.wait(url)
+        if (live) Car.waiting = url else Car.wait(url) // the song goes on until the app is opened
         if (Car.connected != false) Car.screen?.comeForward()
     }
 
@@ -62,10 +72,12 @@ internal object CardPlayer : CarPlayer {
         web = null
         words = null
         song = ""
+        askedFor = ""
     }
 
     private fun create() = WebView(Car.app).apply {
         Page.setUp(this, Bridge())
+        settings.userAgentString = Page.agent(settings.userAgentString, Links.MUSIC)
         val late = Page.forCar(this, "music")
         words = SongWords(context) {}
         webViewClient = object : Retry(context, View(context)) {
@@ -90,6 +102,12 @@ internal object CardPlayer : CarPlayer {
         @JavascriptInterface fun on(key: String) = Settings.on(Car.app, key)
         @JavascriptInterface fun words(id: String, json: String) = main { words?.page(id, pageLyrics(json)) }
 
+        @JavascriptInterface fun view(open: Boolean, video: Boolean) {}
+        @JavascriptInterface fun noOther() {}
+        @JavascriptInterface fun video(id: String) = main { hasVideo = id }
+        @JavascriptInterface fun ready() {}
+        @JavascriptInterface fun list(n: Int, json: String) {}
+
         @JavascriptInterface fun playing(on: Boolean) = main { Now.plays(on) }
 
         @JavascriptInterface
@@ -97,14 +115,15 @@ internal object CardPlayer : CarPlayer {
             Now.about(title, artist, art, { Now.picture(art) })
             if (id != song) {
                 song = id
+                if (Car.turning != id) Car.turning = null
                 Car.url = Links.song(id)
                 Settings.store(Car.app).edit().putString(LAST_SONG, id).apply()
             }
-            if (ad) return@main Card.line("") // its time is not the song's
+            if (ad) return@main Card.sing(null, 0) // its time is not the song's
             Now.at(ms.toLong(), length.toLong())
             Car.left = id to (ms / 1000).toInt()
             words?.song(id, title, artist, length.toLong())
-            Card.line(cardLine(words?.lines, ms.toLong()))
+            Card.sing(words?.lines, ms.toLong())
         }
     }
 }

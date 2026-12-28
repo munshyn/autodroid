@@ -16,8 +16,8 @@ android {
         applicationId = namespace
         minSdk = 29
         targetSdk = 35
-        versionCode = 30
-        versionName = "3.1.1"
+        versionCode = 45
+        versionName = "3.4.2"
     }
 
     if (signing.isNotEmpty()) signingConfigs.create("own") {

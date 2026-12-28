@@ -17,6 +17,14 @@
     else if (open !== location.href) { open = location.href; if (send(open)) history.back() }
   }, 300)
 
+  // Shorts have no place in the car.
+  const dress = () => {
+    if (document.getElementById('phone-css') || !document.documentElement) return
+    document.documentElement.append(Object.assign(document.createElement('style'), { id: 'phone-css', textContent: 'ytm-pivot-bar-item-renderer:has(.pivot-shorts){display:none!important}' }))
+  }
+  dress()
+  document.addEventListener('DOMContentLoaded', dress)
+
   const NAMES = {{names}}
   const SHAPES = {
     get: 'M480,640L280,440l56,-58 104,104v-326h80v326l104,-104 56,58 -200,200ZM240,800q-33,0 -56.5,-23.5T160,720v-120h80v120h480v-120h80v120q0,33 -23.5,56.5T720,800L240,800Z',

@@ -1,0 +1,31 @@
+/* YouTube Music on the phone: a search field over the lists, large rows, and nothing twice that the app has around the page. */
+ytmusic-player-bar, ytmusic-player-page, yt-bubble-hint-renderer, #player-bar-background, ytmusic-open-app-promo-renderer, ytmusic-mealbar-promo-renderer, a[href*="//app.music.youtube.com"], .phone-off { display: none !important }
+ytmusic-app-layout { --ytmusic-player-bar-height: 0px !important }
+
+/* The field is the page's own search button; the side menu, for Explore and Library, and who is signed in stay beside it. */
+html, body, #nav-bar-background, ytmusic-nav-bar { background: #000 !important }
+#nav-bar-divider, .immersive-background, ytmusic-nav-bar ytmusic-logo, #right-content:has(.sign-in-link) { display: none !important }
+ytmusic-nav-bar:not(:has(ytmusic-search-box:is([opened], [has-query]))) .left-content { width: auto !important; min-width: 0 !important; margin: 0 !important }
+ytmusic-nav-bar:not(:has(ytmusic-search-box:is([opened], [has-query]))) .center-content { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; max-width: none !important; margin: 0 16px 0 8px !important; padding: 0 !important }
+ytmusic-search-box:not([opened], [has-query]) { width: 100% !important; min-width: 0 !important; overflow: hidden; margin: 0 !important; padding: 0 !important }
+ytmusic-search-box:not([opened], [has-query]) :is(.search-container, .search-box) { width: 100% !important; margin: 0 !important; padding: 0 !important }
+ytmusic-search-box:not([opened], [has-query]) .search-button { width: 100% !important; height: 48px !important; margin: 0 !important; padding: 0 !important; background: #1f1f1f !important; border-radius: 24px !important }
+ytmusic-search-box:not([opened], [has-query]) .search-button button { display: flex !important; align-items: center; width: 100% !important; height: 48px !important; padding: 0 16px !important }
+ytmusic-search-box:not([opened], [has-query]) .search-button button yt-icon { flex: none; width: 24px !important; height: 24px !important }
+ytmusic-search-box:not([opened], [has-query]) .search-button button::after { content: attr(data-hint); margin-inline-start: 12px; color: #aaa; font: 400 17px Roboto, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+ytmusic-search-box:not([opened], [has-query]) .search-button yt-interaction { display: none !important }
+
+/* Lists. What a drag does needs no arrows, and a tap plays: no menus in the rows. */
+ytmusic-browse-response[page-type="MUSIC_PAGE_TYPE_HOME"] ytmusic-chip-cloud-renderer, #browse-page:not([page-type]) ytmusic-chip-cloud-renderer { display: none !important }
+ytmusic-responsive-list-item-renderer ytmusic-menu-renderer, ytmusic-carousel-shelf-renderer .button-group:has(#next-items-button), ytmusic-two-row-item-renderer ytmusic-menu-renderer { display: none !important }
+ytmusic-carousel-shelf-renderer { margin-bottom: 8px !important }
+ytmusic-carousel-shelf-basic-header-renderer .title { font: 700 22px/28px Roboto, sans-serif !important }
+ytmusic-carousel-shelf-basic-header-renderer #more-content-button :is(button, a) { height: 36px !important; padding: 0 18px !important; border: 0 !important; border-radius: 18px !important; background: #1f1f1f !important; font-size: 14px !important }
+ytmusic-responsive-list-item-renderer:is([height-style], [is-stacked], *) { min-height: 72px !important; height: auto !important }
+ytmusic-carousel #items { row-gap: 0 !important; grid-row-gap: 0 !important }
+ytmusic-responsive-list-item-renderer .left-items { width: 56px !important; height: 56px !important }
+ytmusic-responsive-list-item-renderer .thumbnail, ytmusic-responsive-list-item-renderer .thumbnail :is(yt-img-shadow, img) { width: 56px !important; height: 56px !important; object-fit: cover !important; border-radius: 6px }
+ytmusic-responsive-list-item-renderer .title-column .title { font-size: 17px !important; line-height: 22px !important }
+ytmusic-responsive-list-item-renderer .secondary-flex-columns yt-formatted-string { font-size: 14px !important; line-height: 20px !important; color: #aaa !important }
+ytmusic-carousel ytmusic-responsive-list-item-renderer .secondary-flex-columns > .flex-column:nth-of-type(n+2) { display: none !important }
+ytmusic-responsive-list-item-renderer:active, ytmusic-two-row-item-renderer:active { background: #1f1f1f !important }

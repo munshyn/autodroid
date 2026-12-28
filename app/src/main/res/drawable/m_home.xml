@@ -1,0 +1,13 @@
+<!-- Material Symbols outlined "home", with a small arrow: it opens a list. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="-40" android:translateY="134">
+        <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M240,760L360,760L360,520L600,520L600,760L720,760L720,400L480,220L240,400L240,760ZM160,840L160,360L480,120L800,360L800,840L520,840L520,600L440,600L440,840L160,840ZM480,490L480,490L480,490L480,490L480,490L480,490L480,490L480,490L480,490L480,490Z" />
+    </group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="78" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M710,430L810,530L910,430" />
+</vector>

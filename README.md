@@ -5,7 +5,7 @@
 <p align="center">YouTube, YouTube Music with lyrics, and other websites on your Android Auto screen.</p>
 
 <p align="center">
-  <a href="https://github.com/munshyn/autodroid/releases/latest/download/Autodroid.apk"><b>⬇ Download the latest APK</b></a> (1.4 MB)
+  <a href="https://github.com/munshyn/autodroid/releases/latest/download/Autodroid.apk"><b>⬇ Download the latest APK</b></a> (3 MB)
   &nbsp;·&nbsp; <a href="#installing">How to install it</a>
   &nbsp;·&nbsp; <a href="https://github.com/munshyn/autodroid/releases">All versions</a>
 </p>
@@ -16,7 +16,7 @@
 
 > [!WARNING]
 > Video keeps playing while the car moves. It is meant for passengers: a driver watching video is dangerous and may be
-> illegal. To hide the picture while moving, turn on **Audio only while the car is moving** in the phone settings.
+> illegal. To hide the picture while moving, turn on **Sound only on the move** in the settings, under General.
 
 ## On the car screen
 
@@ -26,31 +26,43 @@
 
 - **YouTube**, with your subscriptions, history and playlists if you sign in once on the phone. Ads are blocked and
   sponsor segments skipped.
-- **YouTube Music**: the lyrics move along with the song when it has timed ones, and the background takes the cover's
-  colour. If the timing is missing, **Find missing timings on LRCLIB** in the phone settings can look it up; that sends
-  the song and artist name to lrclib.net.
-- **Other websites**: share a page to Autodroid and tap its video, and it fills the screen. Most ads are blocked. Films
-  with copy protection, such as Netflix or Astro Go, are not supported, and there is no keyboard to log in with.
+- **YouTube Music**: an open song shows its lyrics moving along beside the cover and the buttons, in the cover's
+  colours. While you look through the lists or search, the song plays on as a round cover in the corner; tap it to go
+  back. One button switches between the song and its video, in the car and in the phone's player. If the timing is
+  missing, Autodroid looks it up, which sends the song and artist name to lrclib.net; **Look up missing lyric times** in
+  the settings turns that off.
+- **Other websites**: choose one under **Websites** in the phone app, or share a page from your browser. The site's own
+  full screen button makes a video fill the car screen. Most ads are blocked. Films with copy protection, such as
+  Netflix or Astro Go, are not supported.
+- **The phone as a trackpad** for the website in the car: slide to move the pointer, tap to click, scroll with two
+  fingers, hold and slide to drag. A text box on the page brings up the phone's keyboard; touched on the car screen, it
+  brings up the car's. Back, Home and Refresh are below the pad.
 - **Your own photos and videos**, shared from the phone's gallery (up to 2 GB each).
 - **Downloads** for places without a signal.
+- **Buttons**: Home, Search, the player's options and More open as short lists. More has the settings, the same as on the
+  phone.
 - **Controls**: tap twice to skip 10 seconds, drag sideways to wind, or use the steering wheel's buttons.
 
 ### Beside Google Maps
 
-- **Songs go on** when you open Google Maps. Android Auto's media card then shows the line being sung.
+- **The split-screen button opens Google Maps at once**, and its next turn shows over Autodroid as well.
+- **Songs go on** when you open Google Maps. Android Auto's media card then shows the line being sung
+  over the next one.
 - **Videos are full screen only.** They pause in the split screen or behind another app, and go on when Autodroid is
-  full screen again.
-- **Turns over the video**: allow notification access under **On-screen navigation** in the phone settings, and start the
-  route on the phone.
+  full screen again. A video or website that you choose on the phone meanwhile waits: tap the media card to open it.
 
 ## On the phone
 
-| Remote | Browse | Settings |
-|---|---|---|
-| ![Remote](docs/screens/phone-remote.jpg) | ![Browse](docs/screens/phone-browse.jpg) | ![Settings](docs/screens/phone-settings.jpg) |
+| Player | YouTube Music | Trackpad | Settings |
+|---|---|---|---|
+| ![Player](docs/screens/phone-player.jpg) | ![YouTube Music](docs/screens/phone-music.jpg) | ![Trackpad](docs/screens/phone-trackpad.jpg) | ![Settings](docs/screens/phone-settings.jpg) |
 
-**Remote** controls what plays in the car. In **Browse**, tap a video or a song and it plays in the car. From any other
-app, use **Share › Autodroid**.
+Tap a video or a song and it plays in the car; the bar above the tabs controls it, and opens the full player. From any
+other app, use **Share › Autodroid**. What you choose before Autodroid is open on the car screen waits until it is; songs
+play at once.
+
+With the car connected, a site that you choose under **Websites** opens there, and the phone turns into its trackpad.
+Without a car it opens on the phone: log in there, and the car is logged in too. The star keeps a site in your list.
 
 The pictures are from an emulator; in the car, Android Auto adds its own bar and buttons.
 
@@ -117,7 +129,8 @@ first time. Don't uninstall the old version, and you stay signed in.
 | Autodroid is missing in the car, or there is only a media list without a picture | Install it again with KingInstaller and check it (steps 2 to 4). Then force-stop Android Auto on the phone and reconnect. |
 | Still missing | In Android Auto's settings, tap **Version** until the developer settings open, allow **Unknown sources** there and restart the phone. |
 | A video won't play beside Google Maps | That is on purpose: videos are full screen only. Songs do play. |
-| No turns over the video | Allow notification access, and start the route on the phone, not on the car screen. |
+| Beside Google Maps the media card shows YouTube Music instead of Autodroid | Untick **YouTube Music** in Android Auto's **Customise launcher**. |
+| The card shows a song's name but no lyrics | The song has no timed lyrics. Check that **Look up missing lyric times** is on in the settings, under YouTube Music. |
 | A video on a website doesn't start | Wait until the page has loaded and tap it again. |
 | Black screen | Disconnect, force-stop Android Auto on the phone, reconnect. |
 | Can't sign in on the car screen | Sign in on the phone; the car uses the same account. |
@@ -142,7 +155,7 @@ You need JDK 17 and the Android SDK.
 
 ```shell
 ./gradlew testReleaseUnitTest assembleDebug
-node --test app/src/test/js/ads.test.mjs
+node --test app/src/test/js/*.test.mjs
 ```
 
 `assembleRelease` signs the APK if there is a `keystore.properties` file with `storeFile`, `storePassword`, `keyAlias` and
@@ -152,8 +165,8 @@ GitHub Actions runs the tests and builds the app on every push and pull request.
 `versionCode` and `versionName` in `app/build.gradle.kts`, then push a tag whose message is the release notes:
 
 ```shell
-git tag -a v3.2.0 -m "What is new"
-git push origin v3.2.0
+git tag -a v3.4.2 -m "What is new"
+git push origin v3.4.2
 ```
 
 That needs the signing key in the repository's secrets, see [release.yml](.github/workflows/release.yml).
@@ -161,7 +174,12 @@ That needs the signing key in the repository's secrets, see [release.yml](.githu
 ## License
 
 [GPL-3.0](LICENSE). Autodroid uses
-[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0) for downloads and the Barlow typeface (SIL
+[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0) for downloads and the Roboto typeface (SIL
 Open Font License 1.1).
+
+Ads on websites are blocked with [EasyList and EasyPrivacy](https://easylist.to) (GPL-3.0 or CC BY-SA 3.0),
+[uBlock Origin's lists](https://github.com/uBlockOrigin/uAssets) and stand-in scripts (GPL-3.0; the one for Google's video ads
+is based on Mozilla's), and [ABPindo](https://github.com/ABPindo/indonesianadblockrules) (GPL-3.0 or CC BY-SA 3.0). `node tools/ad-lists.mjs`
+fetches the newest ones into the app.
 
 Not affiliated with Google, YouTube or Android Auto.

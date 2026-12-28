@@ -23,6 +23,12 @@ class HostAreaTest {
         assertFalse(a.buttons(0, pinned = false, one = false))
     }
 
+    @Test fun theAreasMayComeBeforeTheScreen() {
+        val a = host(0, 0, Box(12, 88, 712, 388), Box(12, 88, 712, 388)).again(800, 400)
+        assertEquals(Box(0, 0, 800, 400), a.page)
+        assertTrue(a.buttons(0, pinned = false, one = false))
+    }
+
     @Test fun aCardBesideTheAppMakesThePageNarrower() {
         assertEquals(Box(336, 0, 800, 400), host(800, 400, null, Box(12, 12, 788, 388), Box(336, 12, 788, 388)).page)
         val a = host(800, 480, null, bar, Box(8, 20, 468, 372))
@@ -55,6 +61,7 @@ class HostAreaTest {
         assertFalse(a.moves)
         assertTrue(a.buttons(0, pinned = false, one = false))
         assertFalse(a.buttons(0, pinned = false, one = true))
+        assertFalse("no longer than any host leaves them up", a.buttons(HostArea.STAY_MS, pinned = false, one = false))
         assertTrue(a.buttons(0, pinned = true, one = true))
     }
 

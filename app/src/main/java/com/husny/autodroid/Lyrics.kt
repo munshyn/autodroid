@@ -1,5 +1,6 @@
 package com.husny.autodroid
 
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -34,21 +35,27 @@ internal fun bestMatch(results: JSONArray, seconds: Int): String? = List(results
     .filter { !it.isNull("syncedLyrics") && kotlin.math.abs(it.optDouble("duration") - seconds) <= 3 }
     .minByOrNull { kotlin.math.abs(it.optDouble("duration") - seconds) }?.getString("syncedLyrics")
 
-private fun get(url: String): String? = runCatching {
+/** Null if there is no such thing; throws if nobody could say. */
+private fun get(url: String): String? =
     (URL(url).openConnection() as HttpURLConnection).run {
         connectTimeout = 10_000
         readTimeout = 15_000
         setRequestProperty("User-Agent", "Autodroid (personal Android Auto app)")
-        try { if (responseCode == 200) inputStream.bufferedReader().use { it.readText() } else null } finally { disconnect() }
+        try {
+            when (responseCode) {
+                200 -> inputStream.bufferedReader().use { it.readText() }
+                in 400..428 -> null
+                else -> throw IOException("$responseCode")
+            }
+        } finally { disconnect() }
     }
-}.getOrNull()
 
 private fun q(s: String) = URLEncoder.encode(s, "UTF-8")
 
 // Songs already found, so a song on repeat asks nothing.
 private val found = android.util.LruCache<String, List<LyricLine>>(50)
 
-/** Synced lyrics from LRCLIB (the exact song, then a search), or empty. Blocking: call it off the main thread. */
+/** Synced lyrics from LRCLIB (the exact song, then a search), or empty. Blocking: call it off the main thread. Throws without a connection. */
 internal fun lrclibLyrics(title: String, artist: String, seconds: Int): List<LyricLine> {
     val key = "$artist|$title|$seconds"
     found.get(key)?.let { return it }

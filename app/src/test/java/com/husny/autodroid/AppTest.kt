@@ -41,10 +41,10 @@ class AppTest {
 
     @Test fun settings() {
         val keys = Settings.CHOICES.map { it.key } + Settings.SWITCHES.map { it.key }
-        assertEquals("each once on the phone", keys.sorted(), Settings.GROUPS.flatMap { it.second }.sorted())
-        assertTrue(keys.containsAll(Settings.IN_CAR.map { it.first }) && keys.containsAll(Settings.FOR_PAGE))
+        assertEquals("each in one group", keys.sorted(), Settings.GROUPS.flatMap { it.keys }.sorted())
+        assertTrue(keys.containsAll(Settings.FOR_PAGE))
         for (c in Settings.CHOICES) assertTrue(c.key, c.default in c.values)
-        assertEquals(setOf("audioWhileMoving", "captions", "resumeOnReconnect", "lyricsLrclib", "wifiOnly"), Settings.SWITCHES.filterNot { it.default }.map { it.key }.toSet())
+        assertEquals(setOf("audioWhileMoving", "captions", "resumeOnReconnect", "wifiOnly"), Settings.SWITCHES.filterNot { it.default }.map { it.key }.toSet())
         assertEquals(listOf("New", "b", "c", "d", "e"), Settings.latest(listOf("b", "new", "c", "d", "e", "f"), " New "))
         assertEquals(listOf("a"), Settings.latest(listOf("a"), " "))
     }

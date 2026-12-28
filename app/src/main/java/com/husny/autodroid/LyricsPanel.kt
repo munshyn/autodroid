@@ -21,20 +21,23 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * The song's cover, title, progress and buttons with its lyrics moving along, over YouTube Music's page, on the cover's
- * own colour (approved design, December 2026). Wide: cover on the left, lyrics on the right; narrow (beside another
- * app): a small header over the lyrics. A tap off the buttons calls [onTap].
+ * An open song in the car: its cover and its lyrics moving along, with the title, the time and the buttons as YouTube Music's own app for Android
+ * Auto draws them, in the colours of the cover. All of YouTube Music's page is under it.
  */
-internal class LyricsPanel(
-    ctx: Context, private val onPrevious: () -> Unit, private val onToggle: () -> Unit, private val onNext: () -> Unit,
-    private val onTap: () -> Unit,
-) {
+internal class LyricsPanel(ctx: Context, private val act: Act) {
+    interface Act {
+        fun previous()
+        fun toggle()
+        fun next()
+        fun close()
+        fun to(ms: Long)
+    }
+
     private val ui = Handler(Looper.getMainLooper())
     private var narrow: Boolean? = null
     private var lines: List<LyricLine>? = null // null: still looking
     private var baseMs = 0L
     private var baseAt = 0L
-    private var durationMs = 0L
     private var playing = false
     private var title = ""
     private var artist = ""
@@ -45,7 +48,11 @@ internal class LyricsPanel(
     private var name: TextView? = null
     private var who: TextView? = null
     private var toggle: ImageButton? = null
-    private var done: View? = null
+    private var line: TimeLine? = null
+    private var time: TextView? = null
+    private var length = 0L
+    private var accent = PLAIN
+    private val blur = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setColorFilter(SCRIM) }
     private var scroller: ScrollView? = null
     private var list: LinearLayout? = null
     private var move: ObjectAnimator? = null
@@ -57,9 +64,9 @@ internal class LyricsPanel(
             if (n != narrow) post { build(n) }
         }
     }.apply {
-        setBackgroundColor(PLAIN_WASH.low)
+        setBackgroundColor(Color.BLACK)
         visibility = View.GONE
-        setOnClickListener { onTap() }
+        isClickable = true // nothing of the page is under it
     }
 
     val shown get() = view.visibility == View.VISIBLE
@@ -78,19 +85,31 @@ internal class LyricsPanel(
         if (on) tick.run()
     }
 
-    fun song(title: String, artist: String, durationMs: Long) {
+    fun song(title: String, artist: String) {
         this.title = title
         this.artist = artist
-        this.durationMs = durationMs
         lines = null
+        failed = false
+        starting = false
         fill()
         words()
     }
 
+    /** It didn't start; the large button tries again. */
+    var failed = false
+        private set
+    fun fail() { failed = true; starting = false; playing = false; fill(); words() }
+
+    /** Its button is that of a song that plays before the first sound comes. */
+    private var starting = false
+    fun starts() { starting = true; fill() }
+
     fun art(bmp: Bitmap?) {
         if (bmp === art) return
         art = bmp
-        paint()
+        accent = accentOf(bmp)
+        cover?.setImageBitmap(bmp)
+        color()
     }
 
     fun lyrics(found: List<LyricLine>) { lines = found; words() }
@@ -98,24 +117,28 @@ internal class LyricsPanel(
     /** A drag on the car screen: moves lyrics that have no times. */
     fun scroll(dy: Float) { if (untimed) scroller?.scrollBy(0, dy.toInt()) }
 
-    fun position(ms: Long, playing: Boolean) {
+    private fun color() {
+        blur.setImageBitmap(art?.let { listOf(64, 24, 9, 5).fold(it, ::tiny) })
+        toggle?.let { (it.background as GradientDrawable).setColor(accent.light); it.imageTintList = tint(accent.dark) }
+        line?.color = accent.light
+    }
+
+    fun position(ms: Long, length: Long, playing: Boolean) {
+        this.length = length
         baseMs = ms
         baseAt = SystemClock.elapsedRealtime()
-        if (playing != this.playing) { this.playing = playing; fill() }
+        if (playing != this.playing) { this.playing = playing; if (playing) starting = false; fill() }
     }
 
     fun release() { ui.removeCallbacksAndMessages(null); move?.cancel() }
 
     private val untimed get() = lines.let { !it.isNullOrEmpty() && !isTimed(it) }
 
-    /** Progress and the line being sung, white and in the middle. */
+    /** The line being sung, white and in the middle. */
     private fun draw() {
         val ms = baseMs + if (playing) SystemClock.elapsedRealtime() - baseAt else 0L
-        done?.run {
-            // Only when it grows by a whole pixel: every change draws the screen again.
-            val part = if (durationMs > 0) (ms.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-            if (kotlin.math.abs(part - scaleX) * width >= 1f || part == 0f && scaleX != 0f) scaleX = part
-        }
+        line?.at(ms, length)
+        times(ms, length).let { if (time?.text?.toString() != it) time?.text = it }
         val l = lines
         if (l.isNullOrEmpty() || untimed) return
         val i = lineAt(l, ms)
@@ -147,9 +170,9 @@ internal class LyricsPanel(
         fun add(s: CharSequence, size: Float, color: Int, gap: Int) = box.addView(
             text(size, color, 4, Face.BOLD).apply { text = s; setLineSpacing(0f, 1.05f) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = view.dp(gap); bottomMargin = view.dp(gap) })
         when {
-            l.isNullOrEmpty() -> add(view.context.getString(if (l == null) R.string.lyrics_finding else R.string.lyrics_none), if (n) 22f else 26f, SOFT, 0)
+            l.isNullOrEmpty() -> add(view.context.getString(if (failed) R.string.song_failed else if (l == null) R.string.lyrics_finding else R.string.lyrics_none), if (n) 22f else 26f, SOFT, 0)
             untimed -> l.forEach { add(it.text, if (n) 21f else 26f, 0xF0FFFFFF.toInt(), if (n) 3 else 4) }
-            else -> l.forEach { add(it.text.ifEmpty { "\u266A" }, if (n) 25f else 32f, NEXT, if (n) 6 else 8) }
+            else -> l.forEach { add(it.text.ifEmpty { "\u266A" }, if (n) 26f else 32f, NEXT, if (n) 6 else 8) }
         }
         scroller?.scrollTo(0, 0)
         room()
@@ -166,13 +189,9 @@ internal class LyricsPanel(
     private fun fill() {
         name?.text = title
         who?.text = artist
-        toggle?.setImageResource(if (playing) R.drawable.p_pause else R.drawable.p_play)
+        toggle?.setImageResource(if (playing || starting) R.drawable.p_pause else R.drawable.p_play)
+        toggle?.contentDescription = view.context.getString(if (playing || starting) R.string.pause else R.string.play)
         draw()
-    }
-
-    private fun paint() {
-        cover?.setImageBitmap(art)
-        view.background = washOf(art).gradient(GradientDrawable.Orientation.TL_BR)
     }
 
     private fun text(size: Float, color: Int, max: Int, face: Face) = TextView(view.context).apply {
@@ -184,13 +203,13 @@ internal class LyricsPanel(
         includeFontPadding = false
     }
 
-    private fun button(icon: Int, main: Boolean, act: () -> Unit) = ImageButton(view.context).apply {
+    private fun button(icon: Int, name: Int, pad: Int, act: () -> Unit) = ImageButton(view.context).apply {
         setImageResource(icon)
-        imageTintList = tint(if (main) ON_ACCENT else Color.WHITE)
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (main) ACCENT else 0x1FFFFFFF) }
+        contentDescription = context.getString(name)
+        imageTintList = tint(Color.WHITE)
+        background = null
         scaleType = ImageView.ScaleType.FIT_CENTER
-        val pad = view.dp(if (main) 17 else 15)
-        setPadding(pad, pad, pad, pad)
+        view.dp(pad).let { setPadding(it, it, it, it) }
         setOnClickListener { act() }
     }
 
@@ -205,19 +224,18 @@ internal class LyricsPanel(
             background = rounded(8, 0x1FFFFFFF)
             clipToOutline = true
         }.also { cover = it }
-        val t = text(if (n) 19f else 23f, Color.WHITE, if (n) 1 else 2, Face.BOLD).also { name = it }
-        val a = text(if (n) 15f else 17f, SOFT, 1, Face.BODY).also { who = it; it.setPadding(0, dp(3), 0, 0) }
-        val bar = FrameLayout(view.context).apply {
-            background = rounded(2, 0x38FFFFFF)
-            clipToOutline = true
-            addView(View(context).apply { setBackgroundColor(ACCENT); pivotX = 0f; scaleX = 0f }.also { done = it }, FrameLayout.LayoutParams(-1, -1))
+        val t = text(if (n) 24f else 26f, Color.WHITE, 1, Face.BODY).also { name = it }
+        val a = text(if (n) 18f else 20f, SOFT, 1, Face.BODY).also { who = it }
+        val back = button(R.drawable.ic_arrow_back, R.string.back, 18, act::close)
+        val progress = LinearLayout(view.context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TimeLine(context, act::to).also { line = it }, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(text(19f, SOFT, 1, Face.BODY).also { time = it; it.fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
         }
         val buttons = LinearLayout(view.context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            fun add(b: ImageButton, size: Int, first: Boolean = false) = addView(b, LinearLayout.LayoutParams(dp(size), dp(size)).apply { if (!first) marginStart = dp(18) })
-            add(button(R.drawable.p_prev, false, onPrevious), 56, true)
-            add(button(R.drawable.p_play, true, onToggle).also { toggle = it }, 64)
-            add(button(R.drawable.p_next, false, onNext), 56)
+            addView(button(R.drawable.p_play, R.string.play, 17, act::toggle).also { toggle = it; it.background = rounded(32, Color.WHITE) }, LinearLayout.LayoutParams(dp(124), dp(64)))
+            addView(button(R.drawable.p_prev, R.string.previous, 17, act::previous), LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginStart = dp(16) })
+            addView(button(R.drawable.p_next, R.string.next, 17, act::next), LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginStart = dp(16) })
         }
         // Drags come through scroll(): a tap on the words goes on to the panel.
         val words = object : ScrollView(view.context) {
@@ -227,7 +245,7 @@ internal class LyricsPanel(
         }.apply {
             isVerticalScrollBarEnabled = false
             isVerticalFadingEdgeEnabled = true
-            setFadingEdgeLength(dp(48))
+            setFadingEdgeLength(dp(if (n) 24 else 36))
             addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }.also { list = it }, FrameLayout.LayoutParams(-1, -2))
             addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
                 if (bottom - top != oldBottom - oldTop) post { room() }
@@ -240,38 +258,51 @@ internal class LyricsPanel(
         val column = LinearLayout(view.context)
         if (n) column.apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(18), dp(16), dp(18), dp(12))
             addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(art, LinearLayout.LayoutParams(dp(56), dp(56)))
-                addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0); addView(t); addView(a) })
+                addView(back, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginStart = -dp(14) })
+                addView(art, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginStart = dp(4) })
             })
-            addView(words, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(bar, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(8); bottomMargin = dp(12) })
-            addView(buttons, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(t, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(a, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+            addView(words, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+            addView(progress, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(buttons, LinearLayout.LayoutParams(-2, -2))
         } else column.apply {
-            setPadding(dp(32), dp(12), dp(32), dp(12))
+            setPadding(dp(16), 0, dp(24), 0)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(art, LinearLayout.LayoutParams(dp(176), dp(176)))
-                addView(t, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-                addView(a)
-                addView(bar, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(12); bottomMargin = dp(12) })
-                addView(buttons)
-            }, LinearLayout.LayoutParams(dp(226), -1))
-            addView(words, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(38) })
+                setPadding(0, dp(16), 0, dp(16))
+                // The cover is as large as the height leaves it, but a square.
+                addView(LinearLayout(context).apply {
+                    addView(back, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(16) })
+                    addView(art, LinearLayout.LayoutParams(0, -1))
+                    addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+                        val side = minOf(bottom - top, dp(220))
+                        if (art.layoutParams.width != side) post { art.layoutParams = LinearLayout.LayoutParams(side, side).apply { gravity = Gravity.BOTTOM } }
+                    }
+                }, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(t, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); marginStart = dp(8) })
+                addView(a, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2); marginStart = dp(8) })
+                addView(progress, LinearLayout.LayoutParams(-1, dp(48)).apply { marginStart = dp(8) })
+                addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(8) })
+            }, LinearLayout.LayoutParams(dp(300), -1))
+            // Below Android Auto's buttons.
+            addView(words, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(28); topMargin = dp(84) })
         }
+        view.addView(blur, FrameLayout.LayoutParams(-1, -1))
         view.addView(column, FrameLayout.LayoutParams(-1, -1))
-        paint()
+        art.setImageBitmap(this.art)
+        color()
         fill()
         words()
     }
 
     private companion object {
+        const val SCRIM = 0xBE17181A.toInt()
         const val NONE = Int.MIN_VALUE
-        const val PAST = 0x59FFFFFF
-        const val NEXT = 0x73FFFFFF
+        const val PAST = 0x6BFFFFFF
+        const val NEXT = 0x8CFFFFFF.toInt()
         const val SOFT = 0xB3FFFFFF.toInt()
     }
 }

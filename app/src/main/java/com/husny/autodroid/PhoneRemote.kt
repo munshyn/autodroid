@@ -30,7 +30,7 @@ internal class Playing(
     val seconds: Long, val duration: Long, val carOpen: Boolean,
 )
 
-/** [m]: the session's metadata, read once per change (CarWatch): every read copies the cover across processes. */
+/** [m]: the session's metadata, read once per change (CarWatch). The cover is Now's own: the card's may have words in it. */
 internal fun MediaController.playing(m: MediaMetadata?): Playing {
     val s = playbackState
     val on = s?.state == PlaybackState.STATE_PLAYING
@@ -39,7 +39,7 @@ internal fun MediaController.playing(m: MediaMetadata?): Playing {
     val ms = if (s == null || s.position < 0) 0L else s.position + if (on) ((SystemClock.elapsedRealtime() - s.lastPositionUpdateTime) * s.playbackSpeed).toLong() else 0L
     return Playing(
         m?.run { getString(SONG_TITLE) ?: getString(MediaMetadata.METADATA_KEY_TITLE) }, m?.run { getString(SONG_ARTIST) ?: getString(MediaMetadata.METADATA_KEY_ARTIST) }.orEmpty(), // a lyric line may be over them (Card)
-        m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART), on, s?.state == PlaybackState.STATE_ERROR,
+        if (m == null) null else Now.art, on, s?.state == PlaybackState.STATE_ERROR,
         (ms / 1000).let { if (duration > 0) it.coerceAtMost(duration) else it }, duration, Car.open,
     )
 }
@@ -82,17 +82,17 @@ private fun ImageButton.showPlaying(on: Boolean) {
 }
 
 /** Seek bar with its times, and back 10 s, previous, play, next, forward 10 s. */
-internal class Transport(a: Activity, private val car: MediaController, big: Boolean) {
+internal class Transport(a: Activity, private val car: MediaController) {
     private val at = a.label("0:00", 16f, SOFT, Face.NUMBER)
     private val total = a.label("0:00", 16f, SOFT, Face.NUMBER)
     private var dragging = false
     private val seek = SeekBar(a).apply {
-        progressDrawable = LayerDrawable(arrayOf(box(0x38FFFFFF, 2), ClipDrawable(box(ACCENT, 2), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
+        progressDrawable = LayerDrawable(arrayOf(box(0x38FFFFFF, 2), ClipDrawable(box(android.graphics.Color.WHITE, 2), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
             setId(0, android.R.id.background)
             setId(1, android.R.id.progress)
             for (i in 0..1) { setLayerHeight(i, 4.px); setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL) }
         }
-        thumb = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ACCENT); setSize(16.px, 16.px) }
+        thumb = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(android.graphics.Color.WHITE); setSize(16.px, 16.px) }
         thumbOffset = 8.px
         splitTrack = false
         background = null
@@ -104,15 +104,14 @@ internal class Transport(a: Activity, private val car: MediaController, big: Boo
             override fun onStopTrackingTouch(b: SeekBar) { dragging = false; car.transportControls.seekTo(b.progress * 1000L) }
         })
     }
-    private val play: ImageButton = a.iconButton(R.drawable.p_play, R.string.play, if (big) 84 else 76, 34, ACCENT, ON_ACCENT) {
+    private val play: ImageButton = a.iconButton(R.drawable.p_play, R.string.play, 76, 36, android.graphics.Color.WHITE, android.graphics.Color.BLACK) {
         if (car.playbackState?.state == PlaybackState.STATE_PLAYING) car.transportControls.pause() else car.transportControls.play()
     }
-    private val side = if (big) 64 else 56
     private val buttons = listOf(
         a.iconButton(R.drawable.ic_replay_10, R.string.back_10, 48, 30) { car.transportControls.sendCustomAction(Car.REWIND, null) },
-        a.iconButton(R.drawable.p_prev, R.string.previous, side, 28, FAINT) { car.transportControls.skipToPrevious() },
+        a.iconButton(R.drawable.p_prev, R.string.previous, 60, 34) { car.transportControls.skipToPrevious() },
         play,
-        a.iconButton(R.drawable.p_next, R.string.next, side, 28, FAINT) { car.transportControls.skipToNext() },
+        a.iconButton(R.drawable.p_next, R.string.next, 60, 34) { car.transportControls.skipToNext() },
         a.iconButton(R.drawable.ic_forward_10, R.string.ahead_10, 48, 30) { car.transportControls.sendCustomAction(Car.FORWARD, null) },
     )
     val view = a.column(
@@ -179,128 +178,65 @@ internal class CoverView(ctx: android.content.Context) : ImageView(ctx) {
     }
 }
 
-/** The Remote tab: the player, or a short word on what to do when nothing plays. */
-internal class PlayerSection(private val a: Activity, car: MediaController, browse: () -> Unit) {
-    private val transport = Transport(a, car, big = false)
-    private val art = CoverView(a)
-    private val title = a.label("", 29f, android.graphics.Color.WHITE, Face.HEAD, 2)
-    private val artist = a.label("", 16f, SOFT, Face.BODY, 2)
-    private val open = { a.startActivity(Intent(a, PlayerActivity::class.java)) }
-    private val player = a.column(
-        View(a).sized(-1, 0, 1f),
-        art.apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL; setOnClickListener { open() } },
-        a.row(a.column(title, artist.sized(-1, -2, top = 5)).sized(0, -2, 1f), a.iconButton(R.drawable.p_tune, R.string.playback_options) { open() }).apply {
-            background = pressable(null)
-            setOnClickListener { open() }
-        }.sized(-1, -2, top = 20),
-        View(a).sized(-1, 0, 1f),
-        transport.view.sized(-1, -2, top = 8),
-    ).pad(24, 12, 24, 20)
-
-    private val quietIcon = a.icon(R.drawable.p_car, 32, INK2)
-    private val quietTitle = a.label("", 24f, face = Face.HEAD)
-    private val quietText = a.label("", 15f, INK2, Face.LIGHT)
-    private val quietButton = PhoneButton(a, a.getString(R.string.tab_browse)) { browse() }.apply { pad(32, 0) }.sized(-2, 56, top = 12)
-    private val quiet = a.column(quietIcon, quietTitle.sized(-1, -2, top = 10), quietText.sized(-1, -2, top = 6), quietButton).pad(24, 16, 24, 20)
-
-    private val warnTitle = a.label("", 24f, face = Face.HEAD)
-    private val warnText = a.label("", 15f, INK, Face.LIGHT)
-    private val warnButton = FrameLayout(a)
-    private val warning = a.column(
-        a.row(a.icon(R.drawable.p_warn, 24, WARN), warnTitle.sized(0, -2, 1f, start = 10), a.iconButton(R.drawable.p_x, R.string.install_ignore, 48, 20) {
-            Install.ignore(a)
-        }),
-        warnText.sized(-1, -2, top = 8), warnButton.sized(-1, -2, top = 14),
-    ).pad(16, 4, 4, 16).apply { warnText.setPaddingRelative(0, 0, 12.px, 0); warnButton.setPaddingRelative(0, 0, 12.px, 0) }
-
-    val view = FrameLayout(a).apply { listOf(player, quiet, warning).forEach { addView(it, FrameLayout.LayoutParams(-1, if (it === player) -1 else -2)) } }
-
-    /** Whether the player shows, on its cover's colour. */
-    val playing get() = player.visibility == View.VISIBLE
-
-    /** [wrong]: this install can't show in the car (InstallCheck); its fix comes first, unless the car shows it anyway. */
-    fun show(p: Playing, wrong: Boolean) {
-        val warn = wrong && !p.carOpen
-        val play = !warn && !p.pending && p.title != null
-        warning.visibility = if (warn) View.VISIBLE else View.GONE
-        player.visibility = if (play) View.VISIBLE else View.GONE
-        quiet.visibility = if (!warn && !play) View.VISIBLE else View.GONE
-        when {
-            warn -> fillWarning()
-            play -> {
-                art.show(p.art)
-                title.show(p.title!!)
-                artist.show(if (p.carOpen) p.artist else a.getString(R.string.open_car_to_control))
-                transport.show(p)
-            }
-            else -> {
-                val (head, text) = when {
-                    p.pending -> R.string.waiting to R.string.waiting_how
-                    p.carOpen -> R.string.idle_title to R.string.idle_text
-                    else -> R.string.no_car_title to R.string.no_car_text
-                }
-                quietTitle.show(a.getString(head))
-                quietText.show(a.getString(text))
-                quietButton.visibility = if (p.pending) View.GONE else View.VISIBLE
-            }
-        }
-    }
+/** This install can't show in the car (InstallCheck): what to do about it, above everything else until the car shows it anyway. */
+internal class InstallWarning(private val a: Activity) {
+    private val title = a.label("", 22f, face = Face.HEAD)
+    private val text = a.label("", 15f, INK, Face.LIGHT)
+    private val button = FrameLayout(a)
+    val view = a.column(
+        a.row(a.icon(R.drawable.p_warn, 24, WARN), title.sized(0, -2, 1f, start = 10), a.iconButton(R.drawable.p_x, R.string.install_ignore, 48, 20) { Install.ignore(a) }),
+        text.sized(-1, -2, top = 4), button.sized(-1, -2, top = 12),
+    ).pad(16, 4, 4, 14).apply { setBackgroundColor(PANEL); text.setPaddingRelative(0, 0, 12.px, 0); button.setPaddingRelative(0, 0, 12.px, 0); visibility = View.GONE }
 
     // KingInstaller may have just been installed or removed: its button follows.
     private var king: Boolean? = null
-    private fun fillWarning() {
-        val has = Install.hasKing(a)
-        if (has == king) return
+
+    fun show(on: Boolean) {
+        view.visibility = if (on) View.VISIBLE else View.GONE
+        val has = on && Install.hasKing(a)
+        if (!on || has == king) return
         king = has
-        val (head, text) = Install.texts(a)
-        warnTitle.setText(head)
-        warnText.setText(text)
-        warnButton.removeAllViews()
-        warnButton.addView(PhoneButton(a, a.getString(if (has) R.string.install_open_king else R.string.install_get_king)) {
-            a.startActivity(Install.king(a))
-        }.apply { paint(true) }, FrameLayout.LayoutParams(-1, 56.px))
+        val (head, how) = Install.texts(a)
+        title.setText(head)
+        text.setText(how)
+        button.removeAllViews()
+        button.addView(PhoneButton(a, a.getString(if (has) R.string.install_open_king else R.string.install_get_king)) { a.startActivity(Install.king(a)) }.apply { paint(true) }, FrameLayout.LayoutParams(-1, 52.px))
     }
 }
 
-/** [screen] and the system bars on [wash]; null: black again. */
-internal fun Activity.paintScreen(screen: View, wash: Wash?) {
-    if (wash == null) screen.setBackgroundColor(BG) else screen.background = wash.gradient(GradientDrawable.Orientation.TOP_BOTTOM)
-    window.statusBarColor = wash?.top ?: BG
-    window.navigationBarColor = wash?.low ?: BG
-}
+/** YouTube Music's own grey and red. */
+private const val BAR = 0xFF212121.toInt()
+private const val RED = 0xFFFF0033.toInt()
 
-/** The compact remote under the pages in Browse; a tap opens the player. */
+/** What the car plays, in one bar over the tabs, as YouTube Music has it; a tap opens the player. */
 internal class MiniPlayer(private val a: Activity, private val car: MediaController) {
-    private val art = a.artView(44)
-    private val title = a.label("", 16f, lines = 1)
-    private val artist = a.label("", 14f, SOFT, Face.BODY, 1)
-    private val previous = a.iconButton(R.drawable.p_prev, R.string.previous) { car.transportControls.skipToPrevious() }
-    private val next = a.iconButton(R.drawable.p_next, R.string.next) { car.transportControls.skipToNext() }
-    private val play = a.iconButton(R.drawable.p_play, R.string.play, 56, 28, ACCENT, ON_ACCENT) {
+    private val art = a.artView(46)
+    private val title = a.label("", 16f, android.graphics.Color.WHITE, lines = 1)
+    private val artist = a.label("", 13f, SOFT, Face.BODY, 1)
+    private val previous = a.iconButton(R.drawable.p_prev, R.string.previous, 44) { car.transportControls.skipToPrevious() }
+    private val next = a.iconButton(R.drawable.p_next, R.string.next, 44) { car.transportControls.skipToNext() }
+    private val play = a.iconButton(R.drawable.p_play, R.string.play, 48, 32, 0, android.graphics.Color.WHITE) {
         if (car.playbackState?.state == PlaybackState.STATE_PLAYING) car.transportControls.pause() else car.transportControls.play()
     }
-    private val done = View(a).apply { setBackgroundColor(ACCENT) }
-    private val left = View(a).apply { setBackgroundColor(0x38FFFFFF) }
+    private val done = View(a).apply { setBackgroundColor(RED) }
+    private val left = View(a)
     val view = a.column(
-        a.row(art, a.column(title, artist.sized(-1, -2, top = 3)).sized(0, -2, 1f, start = 10), previous, play, next).pad(12, 0, 6, 0).sized(-1, 73),
-        a.row(done, left).sized(-1, 3),
+        a.row(art, a.column(title, artist.sized(-1, -2, top = 3)).sized(0, -2, 1f, start = 12), previous, play, next).pad(12, 0, 6, 0).sized(-1, 64),
+        a.row(done, left).sized(-1, 2),
     ).apply {
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(8.px, 8.px, 8.px, 8.px) }
-        clipToOutline = true
-        background = box(PLAIN_WASH.mid, 12)
-    }.apply { setOnClickListener { a.startActivity(Intent(a, PlayerActivity::class.java)) } }
+        setBackgroundColor(BAR)
+        setOnClickListener { a.startActivity(Intent(a, PlayerActivity::class.java)) }
+    }
 
     private var shown = -1f
-
-    fun paint(wash: Wash) { view.background = box(wash.mid, 12) }
 
     fun show(p: Playing) {
         view.visibility = if (p.title == null && !p.pending) View.GONE else View.VISIBLE
         title.show(if (p.pending) a.getString(R.string.waiting) else p.title.orEmpty())
         title.maxLines = if (p.pending) 3 else 1
         artist.visibility = if (p.pending) View.GONE else View.VISIBLE
-        artist.show(if (p.carOpen) p.artist else a.getString(R.string.open_car_to_control))
-        art.showArt(p.art, 44, 72)
+        artist.show(if (p.carOpen) listOf(a.getString(R.string.player_title), p.artist).filter(String::isNotEmpty).joinToString(" • ") else a.getString(R.string.open_car_to_control))
+        art.showArt(p.art, 46, 74)
         play.showPlaying(p.on)
         for (b in listOf(previous, play, next)) { b.isEnabled = p.carOpen; b.alpha = if (p.carOpen) 1f else 0.4f; b.visibility = if (p.pending) View.GONE else View.VISIBLE }
         art.visibility = if (p.pending) View.GONE else View.VISIBLE
@@ -319,42 +255,60 @@ internal fun Activity.choose(c: Choice, then: () -> Unit) =
 /** What [c] is set to, without a remark after it. */
 internal fun Activity.chosen(c: Choice) = c.name(this, Settings.pick(this, c)).substringBefore(" (")
 
-/** The player full screen, with quality, speed and aspect in sight. */
+/** The player full screen, on YouTube Music's black, with quality, speed and aspect behind the button at the top. */
 class PlayerActivity : Activity() {
     private lateinit var watch: CarWatch
 
+    override fun finish() { super.finish(); slides(false) }
+
+    // ---- the song, or its video
+
+    private var turning: Boolean? = null // asked for, until the car has it
+    private var turnedAt = 0L
+
+    private fun version(): Boolean? {
+        val now = Car.version()
+        if (now == turning || SystemClock.uptimeMillis() - turnedAt > 10_000) turning = null
+        return turning ?: now
+    }
+
+    private fun turn(video: Boolean) {
+        if (video && Car.behind) toast(R.string.tap_card) else {
+            turning = video
+            turnedAt = SystemClock.uptimeMillis()
+        }
+        Car.turn(video)
+    }
+
+    private fun options() = listOf(Settings.QUALITY, Settings.SPEED, Settings.ASPECT).let { all ->
+        choose(getString(R.string.playback_options), all.map { getString(it.title) + ": " + chosen(it) }, -1) { choose(all[it]) {} }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        slides()
         val car = MediaController(this, Car.session(this).sessionToken)
-        val transport = Transport(this, car, big = true)
+        val transport = Transport(this, car)
         val art = CoverView(this)
-        val title = label("", 29f, android.graphics.Color.WHITE, Face.HEAD, 3)
+        val title = label("", 26f, android.graphics.Color.WHITE, Face.BOLD, 2)
         val artist = label("", 16f, SOFT, Face.BODY, 1)
-        val cells = listOf(Settings.QUALITY, Settings.SPEED, Settings.ASPECT).map { c ->
-            val value = label("", 22f, face = Face.HEAD, lines = 1).sized(-2, -2)
-            fun fill() { value.text = chosen(c) }
-            fill()
-            column(value, label(getString(if (c === Settings.ASPECT) R.string.aspect_short else if (c === Settings.QUALITY) R.string.quality_short else c.title), 13f, SOFT).sized(-2, -2, top = 3)).apply {
-                gravity = Gravity.CENTER
-                background = pressable(null)
-                setOnClickListener {
-                    if (c === Settings.ASPECT) { Settings.next(Settings.store(context), c); fill() } else choose(c, ::fill)
-                }
-            }.sized(0, 64, 1f)
-        }
+        val name = label(getString(R.string.player_title), 24f, face = Face.HEAD, lines = 1)
+        val versions = Segments(this, listOf(getString(R.string.songs_song), getString(R.string.songs_video)), 0, 40, 14f, android.graphics.Color.WHITE) { turn(it == 1) }
+        val head = FrameLayout(this).apply { addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL)); addView(versions, FrameLayout.LayoutParams(208.px, 40.px, Gravity.CENTER)) }
         phoneScreen(R.string.player_title, column(
             View(this).sized(-1, 0, 1f),
             art.apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL },
-            title.sized(-1, -2, top = 20), artist.sized(-1, -2, top = 5),
+            title.sized(-1, -2, top = 26), artist.sized(-1, -2, top = 6),
+            transport.view.sized(-1, -2, top = 22),
             View(this).sized(-1, 0, 1f),
-            transport.view.sized(-1, -2, top = 10),
-            divider().apply { setBackgroundColor(FAINT); (layoutParams as LinearLayout.LayoutParams).topMargin = 18.px }, row(*cells.toTypedArray()).sized(-1, -2, top = 8),
-        ).pad(24, 0, 24, 12), back = R.drawable.p_down)
-        val screen = findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+        ).pad(24, 0, 24, 24), back = R.drawable.p_down, end = iconButton(R.drawable.p_tune, R.string.playback_options, act = ::options), head = head)
         watch = CarWatch(car) { p ->
+            val video = version()
+            versions.visibility = if (video == null) View.GONE else View.VISIBLE
+            name.visibility = if (video == null) View.VISIBLE else View.GONE
+            versions.select(if (video == true) 1 else 0)
             title.show(p.title ?: getString(R.string.idle_title))
             artist.show(if (p.carOpen) p.artist else getString(R.string.open_car_to_control))
-            if (art.tag !== p.art || screen.tag == null) { screen.tag = true; paintScreen(screen, washOf(p.art)) }
             art.show(p.art)
             transport.show(p)
         }

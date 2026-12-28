@@ -1,6 +1,7 @@
 package com.husny.autodroid
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,13 +20,13 @@ class CoverColorTest {
         assertTrue((c shr 16 and 255) > (c and 255))
     }
 
-    @Test fun `a black and white cover gives black`() {
-        val w = Wash(coverColor(cover(0xFF101010 to 500, 0xFFDDDDDD to 524)))
-        assertEquals(setOf(0xFF0F0F0F.toInt()), setOf(w.top, w.mid, w.low, w.deep))
-    }
+    @Test fun `a black and white cover has no colour`() = assertNull(coverColor(cover(0xFF101010 to 500, 0xFFDDDDDD to 524)))
 
-    @Test fun `white text reads on every colour`() {
-        for (c in listOf(0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFFFF0000, 0xFF0000FF, 0xFFFFFFFF, 0xFFFF00FF, 0xFFFFA000).map { it.toInt() })
-            assertTrue("%08x".format(c), 1.05 / (light(Wash(c).top) + 0.05) >= 7)
+    @Test fun `the sign reads on every button and every button on the dark page`() {
+        for (c in listOf<Long?>(null, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFFFF0000, 0xFF0000FF, 0xFFFFFFFF, 0xFFFF00FF, 0xFFFFA000, 0xFF203040)) {
+            val a = Accent(c?.toInt())
+            assertTrue("sign on %x".format(c ?: 0), (light(a.light) + 0.05) / (light(a.dark) + 0.05) >= 4.5)
+            assertTrue("%x on the page".format(c ?: 0), (light(a.light) + 0.05) / (light(0xFF545454.toInt()) + 0.05) >= 3)
+        }
     }
 }

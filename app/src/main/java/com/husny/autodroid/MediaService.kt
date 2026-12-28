@@ -62,7 +62,7 @@ class MediaService : MediaBrowserService() {
 
     private fun item(id: String, title: String, text: String?, flags: Int, picture: Uri? = null) = MediaItem(MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(text).setIconUri(picture).build(), flags)
     private fun folder(id: String, title: String) = item(id, title, null, MediaItem.FLAG_BROWSABLE)
-    private fun video(id: String, v: Video) = item(id, v.title, v.channel, MediaItem.FLAG_PLAYABLE, Uri.parse("content://com.husny.autodroid.thumbs/${v.id}"))
+    private fun video(id: String, v: Video) = item(id, v.title, v.channel, MediaItem.FLAG_PLAYABLE, Uri.parse("content://${BuildConfig.APPLICATION_ID}.thumbs/${v.id}"))
     private fun note(what: Int, how: Int) = item("note", getString(what), getString(how), 0)
 
     companion object {

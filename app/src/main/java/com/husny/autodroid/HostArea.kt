@@ -97,11 +97,13 @@ internal class HostArea(val width: Int, val height: Int, private var visible: Bo
 
     /** Whether the buttons are up. [pinned]: they stay, because the video has stopped; [one]: there is only the pause button left. */
     fun buttons(now: Long, pinned: Boolean, one: Boolean): Boolean {
-        val shrunk = !floating && buttonsInside && fit(visible) == whole && visible!!.area < widest!!.area
+        val shrunk = !floating && buttonsInside && fit(visible) == whole && visible!!.area < (widest?.area ?: 0) // the areas may come before the screen
         if (shrunk) seenUp = true
+        // A host may take them away and say nothing, or something that reads as if they were still up: nowhere do they stay longer than this.
+        if (!pinned && now - shownAt >= STAY_MS) return false
         return when {
             !barBelow && !moves -> !one || pinned
-            floating -> floatingButtons && (!barBelow || pinned || now - shownAt < STAY_MS)
+            floating -> floatingButtons
             else -> shrunk || pinned && !seenUp && full
         }
     }

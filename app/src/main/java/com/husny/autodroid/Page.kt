@@ -16,7 +16,7 @@ internal object Page {
     private val MUSIC = setOf(Links.MUSIC.dropLast(1))
 
     private fun script(ctx: Context, name: String, css: String? = null, names: JSONObject? = null) = ctx.asset(name)
-        .replace("//#include player.js", if (name.startsWith("phone")) "" else ctx.asset("player.js"))
+        .replace("//#include player.js", if (name.startsWith("phone")) "" else ctx.asset("player.js")).replace("//#include lists.js", if (name == "music.js") ctx.asset("lists.js") else "")
         .replace("'{{css}}'", JSONObject.quote(css?.let(ctx::asset).orEmpty())).replace("{{names}}", names.toString())
 
     /** Every page [web] opens in the car gets its script before anything of its own runs. */
@@ -31,7 +31,7 @@ internal object Page {
     /** The phone's page of YouTube, or of YouTube [music]. */
     fun forPhone(web: WebView, music: Boolean): () -> Unit {
         val names = JSONObject().put("get", web.context.getString(R.string.download)).put("done", web.context.getString(R.string.clip_already))
-        return if (music) web.first(script(web.context, "phone_music.js", "music_page.css"), MUSIC) else web.first(script(web.context, "phone.js", names = names), YOUTUBE)
+        return if (music) web.first(script(web.context, "phone_music.js", "phone_music.css"), MUSIC) else web.first(script(web.context, "phone.js", names = names), YOUTUBE)
     }
 
     private fun WebView.first(script: String, sites: Set<String>, second: String = "", others: Set<String> = emptySet()): () -> Unit {
@@ -45,6 +45,16 @@ internal object Page {
         return {}
     }
 
+    /**
+     * What the browser calls itself in the car, by the page it opens. YouTube Music gives a phone a player that covers all of a wide screen, with
+     * no way out but a small arrow; a tablet, which is one without "Mobile", gets lists over a player bar. (A computer's name stops songs after a minute.) Many a site sends the WebView of an app away.
+     */
+    fun agent(own: String, url: String) = when {
+        Links.isMusic(url) -> own.replace("Mobile ", "")
+        Links.isSite(url) -> own.replace("; wv", "")
+        else -> own
+    }
+
     /** One of the script's functions, for WebView.evaluateJavascript. */
     fun call(what: String) = "window.__car&&__car.$what"
     const val PLAY = "play()"
@@ -53,10 +63,6 @@ internal object Page {
     fun to(seconds: Double) = "to($seconds)"
     fun by(seconds: Int) = "by($seconds)"
     fun track(name: String) = "track(${JSONObject.quote(name)})"
-
-    /** YouTube Music's page on the colours of the song's cover. */
-    fun wash(w: Wash) = listOf(w.top, w.mid, w.low).withIndex()
-        .joinToString(";") { (i, c) -> "document.documentElement?.style.setProperty('--w${i + 1}','#%06x')".format(c and 0xFFFFFF) }
 
     /** "Leave this page?", as YouTube Music asks while it plays: nobody can answer that in the car, and unanswered the next page never opens. */
     fun leave(result: JsResult) = true.also { result.confirm() }

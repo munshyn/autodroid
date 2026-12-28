@@ -24,7 +24,7 @@ jobs:
           java-version: 17
           cache: gradle
       - name: Script tests
-        run: node --test app/src/test/js/ads.test.mjs
+        run: node --test app/src/test/js/*.test.mjs
       - name: Unit tests, debug and release build
         run: ./gradlew --parallel --continue testReleaseUnitTest assembleDebug assembleRelease
       - name: Keep the test report

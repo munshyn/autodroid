@@ -1,6 +1,6 @@
 // What the car's scripts for YouTube (youtube.js) and YouTube Music (music.js) share: the app's settings, reports that
 // go out only when they say something new, and the player's buttons. The app is `droid`, its handle on the page `__car`.
-const options = { background: true, skipAds: true, fullscreen: true, autoplay: true, captions: false, quality: 'medium', speed: '1', aspect: 'cover' }
+const options = { background: true, skipAds: true, fullscreen: true, autoplay: true, captions: false, quality: 'medium', speed: '1', aspect: 'cover', songs: 'song' }
 try { Object.assign(options, JSON.parse(droid.options())) } catch {}
 
 const player = () => document.getElementById('movie_player')

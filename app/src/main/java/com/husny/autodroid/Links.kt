@@ -47,6 +47,8 @@ internal object Links {
 
     private fun host(url: String) = WEB.matchAt(url, 0)?.let { url.substring(it.value.length).takeWhile { c -> c !in "/?#" }.substringAfterLast('@').substringBefore(':').lowercase() }.orEmpty()
 
+    fun isWeb(url: String) = host(url).isNotEmpty()
+
     /** A page of a website that isn't YouTube's. */
     fun isSite(url: String) = host(url).let { it.isNotEmpty() && it != "youtu.be" && it != "youtube.com" && !it.endsWith(".youtube.com") }
 
@@ -57,6 +59,25 @@ internal object Links {
     fun sharedSite(text: String?): String? = text.orEmpty().split(Regex("\\s+")).firstNotNullOfOrNull { word ->
         WEB.find(word)?.let { "https://" + word.substring(it.range.last + 1) }?.takeIf { isSite(it) && '.' in host(it) }
     }
+
+    /** The website that [text], typed by hand, is the address of, over https; null for words to search. */
+    fun typedSite(text: String): String? {
+        val typed = text.trim()
+        val rest = typed.substring(WEB.matchAt(typed, 0)?.value?.length ?: 0)
+        val place = rest.takeWhile { it !in "/?#" }
+        val name = place.substringBefore(':')
+        val end = name.substringAfterLast('.', "")
+        if (typed.any(Char::isWhitespace) || '@' in place || name.startsWith('.') || ".." in name || end.length < 2 || end.none(Char::isLetter)) return null
+        return "https://$rest"
+    }
+
+    fun searchWeb(words: String) = "https://www.google.com/search?q=" + URLEncoder.encode(words.trim(), "UTF-8")
+
+    /** The site's start page. */
+    fun start(url: String) = "https://" + host(url) + "/"
+
+    /** [url] as an address bar shows it. */
+    fun short(url: String) = url.substring(WEB.matchAt(url, 0)?.value?.length ?: 0).removePrefix("www.").removeSuffix("/")
 
     fun list(url: String): String? = query(url, "list")?.takeIf(::isList)
     fun isMusic(url: String?) = url != null && (url.startsWith(MUSIC) || url == MUSIC.dropLast(1))

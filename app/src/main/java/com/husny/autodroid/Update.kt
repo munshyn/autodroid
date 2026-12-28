@@ -2,11 +2,7 @@ package com.husny.autodroid
 
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.job.JobInfo
-import android.app.job.JobParameters
 import android.app.job.JobScheduler
-import android.app.job.JobService
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,7 +10,7 @@ import android.util.Log
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
-/** Asks GitHub about once a day whether there is a newer version of the app, and says so once for each. */
+/** Asks GitHub, at most once a day, whether there is a newer version of the app, and says so once for each. */
 internal object Update {
     private const val LATEST = "https://api.github.com/repos/munshyn/autodroid/releases/latest"
     private const val PAGE = "https://github.com/munshyn/autodroid/releases/"
@@ -38,12 +34,9 @@ internal object Update {
         return (0 until maxOf(a.size, b.size)).map { a.getOrElse(it) { 0 }.compareTo(b.getOrElse(it) { 0 }) }.firstOrNull { it != 0 } == 1
     }
 
-    /** From now on daily, also when the app isn't open. Called whenever the app or the car starts it: Android forgets it at a restart of the phone. */
+    /** Asks if the last time is a day ago. Called when the app is opened or the car connects: nothing of it runs by itself. */
     fun watch(ctx: Context) {
-        val jobs = ctx.getSystemService(JobScheduler::class.java)
-        if (jobs.getPendingJob(JOB) == null) jobs.schedule(
-            JobInfo.Builder(JOB, ComponentName(ctx, UpdateJob::class.java)).setPeriodic(DAY).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build(),
-        )
+        ctx.getSystemService(JobScheduler::class.java).cancel(JOB) // versions up to 3.2.1 had Android wake them daily
         val s = Settings.store(ctx)
         if (System.currentTimeMillis() - s.getLong(ASKED, 0) !in 0 until DAY) thread { ask(ctx.applicationContext) }
     }
@@ -67,14 +60,4 @@ internal object Update {
     fun tell(ctx: Context, r: Release) = ctx.notice(
         4, "updates", R.string.channel_updates, NotificationManager.IMPORTANCE_DEFAULT, R.drawable.ic_download, ctx.getString(R.string.update_title, r.version), ctx.getString(R.string.update_text),
     ) { setContentIntent(PendingIntent.getActivity(ctx, 4, Intent(Intent.ACTION_VIEW, Uri.parse(r.page)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
-}
-
-/** Android runs this once a day. */
-class UpdateJob : JobService() {
-    override fun onStartJob(job: JobParameters): Boolean {
-        thread { Update.ask(this); jobFinished(job, false) }
-        return true
-    }
-
-    override fun onStopJob(job: JobParameters) = false
 }

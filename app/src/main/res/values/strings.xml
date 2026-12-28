@@ -3,39 +3,31 @@
     <!-- In English everywhere. -->
     <string name="ok" translatable="false">OK</string>
     <string name="app_name" translatable="false">Autodroid</string>
+    <string name="youtube" translatable="false">YouTube</string>
     <string name="youtube_music" translatable="false">YouTube Music</string>
     <string name="lyrics_finding" translatable="false">Finding lyrics…</string>
     <string name="lyrics_none" translatable="false">No lyrics for this song</string>
-    <string name="tab_remote" translatable="false">Remote</string>
-    <string name="tab_browse" translatable="false">Browse</string>
     <string name="car_on" translatable="false">Car connected</string>
     <string name="car_off" translatable="false">Car not connected</string>
     <string name="idle_title" translatable="false">Nothing playing</string>
-    <string name="idle_text" translatable="false">Pick a video or song and it starts on the car screen.</string>
-    <string name="no_car_title" translatable="false">Videos play only in the car</string>
-    <string name="no_car_text" translatable="false">Open Autodroid on Android Auto.</string>
     <string name="player_title" translatable="false">Playing in the car</string>
     <string name="quality_short" translatable="false">Quality</string>
-    <string name="aspect_short" translatable="false">Aspect</string>
     <string name="clear" translatable="false">Clear</string>
+    <string name="setting_on" translatable="false">On</string>
     <string name="setting_off" translatable="false">Off</string>
-    <string name="lrclib_on" translatable="false">LRCLIB on</string>
-    <string name="lrclib_off" translatable="false">LRCLIB off</string>
-    <string name="wifi_only_on" translatable="false">Wi-Fi only</string>
-    <string name="wifi_only_off" translatable="false">Any network</string>
     <string name="open_to_watch" translatable="false">Open Autodroid to watch videos full screen</string>
 
     <!-- In all the languages. %1$s and the like are filled in by the app. -->
-    <string name="quality">Picture quality</string>
-    <string name="quality_auto">Automatic</string>
+    <string name="quality">Video quality</string>
+    <string name="quality_auto">Auto</string>
     <string name="quality_heavy">%1$s (heavy on data and battery)</string>
-    <string name="speed">Speed</string>
+    <string name="speed">Playback speed</string>
     <string name="speed_normal">Normal</string>
-    <string name="aspect">Picture on the screen</string>
-    <string name="aspect_fit">Whole picture</string>
-    <string name="aspect_fill">Fill, edges cut</string>
-    <string name="aspect_stretch">Stretched</string>
-    <string name="start_page">Start with</string>
+    <string name="aspect">Aspect ratio</string>
+    <string name="aspect_fit">Fit to screen</string>
+    <string name="aspect_fill">Zoom to fill screen</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="start_page">Start page</string>
     <string name="home">Home</string>
     <string name="subscriptions">Subscriptions</string>
     <string name="history">History</string>
@@ -43,37 +35,29 @@
     <string name="watch_later">Watch later</string>
     <string name="liked">Liked videos</string>
     <string name="text_size">Text size</string>
-    <string name="block_ads">No ads</string>
-    <string name="block_ads_about">Keeps ads out of YouTube and YouTube Music, and most of them out of other websites</string>
-    <string name="sponsors">Jump over sponsors (SponsorBlock)</string>
-    <string name="sponsors_about">Leaves out the parts that viewers reported as paid promotion</string>
-    <string name="sponsor_skipped">Jumped over a sponsor</string>
-    <string name="moving">Sound only on the move</string>
-    <string name="moving_about">Hides the picture while the car drives, going by the phone\'s GPS</string>
-    <string name="moving_now">Only the sound while the car drives. The picture is back when it stands.</string>
-    <string name="full_screen">Videos start full screen</string>
-    <string name="full_screen_about">The whole car screen is for the video, without the page around it</string>
-    <string name="autoplay">Go on with another video</string>
-    <string name="autoplay_about">After a video comes what YouTube proposes</string>
-    <string name="background">Music beside other apps</string>
-    <string name="background_about">Songs go on beside Google Maps, with their lyrics on the media card. Videos pause until Autodroid is full screen.</string>
-    <string name="captions">Subtitles</string>
-    <string name="captions_about">Turned on for each video that comes with them</string>
-    <string name="turns">Next turn over the video</string>
-    <string name="turns_about">Shows how far and where to turn while Google Maps or Waze has a route</string>
-    <string name="turns_access">One step on the phone: Autodroid, Settings, \"Next turn over the video\", and let it read notifications</string>
-    <string name="resume">Pick up the last video</string>
-    <string name="resume_about">The next drive begins at the second where this one stopped. Switched off, it begins with the start page.</string>
-    <string name="lrclib">Fetch missing timings from LRCLIB</string>
-    <string name="lrclib_about">For lyrics that don\'t follow the song. Sends its title and artist to lrclib.net, a free service that isn\'t YouTube\'s.</string>
-    <string name="wifi_only">Downloads on Wi-Fi alone</string>
-    <string name="wifi_only_about">What you add on mobile data starts later, on Wi-Fi</string>
-    <string name="group_playback">Playback</string>
-    <string name="group_ads">Ads and sponsors</string>
-    <string name="group_car">On the car screen</string>
+    <string name="block_ads">Block ads</string>
+    <string name="block_ads_about">On YouTube and YouTube Music, and most ads on other websites</string>
+    <string name="sponsors">Skip sponsors (SponsorBlock)</string>
+    <string name="sponsors_about">Skips the parts of a video that viewers marked as sponsored</string>
+    <string name="sponsor_skipped">Sponsor skipped</string>
+    <string name="moving">Audio only while driving</string>
+    <string name="moving_about">Turns the video off while the car moves, using the phone\'s GPS</string>
+    <string name="moving_now">Audio only while driving. The video comes back when you stop.</string>
+    <string name="full_screen">Open videos in full screen</string>
+    <string name="full_screen_about">The video fills the car screen</string>
+    <string name="autoplay">Autoplay</string>
+    <string name="autoplay_about">When a video ends, a suggested video plays next</string>
+    <string name="background">Background play</string>
+    <string name="background_about">Music keeps playing while you use other apps. Videos pause until Autodroid is full screen.</string>
+    <string name="captions">Captions</string>
+    <string name="captions_about">Always show captions</string>
+    <string name="resume">Continue watching</string>
+    <string name="resume_about">The next drive starts where you left off. If off, it starts with the start page.</string>
+    <string name="lrclib">Find synced lyrics (LRCLIB)</string>
+    <string name="lrclib_about">Only when YouTube Music has no synced lyrics. Sends the title and artist to lrclib.net, which isn\'t part of YouTube.</string>
+    <string name="wifi_only">Download over Wi-Fi only</string>
+    <string name="wifi_only_about">Downloads wait until you\'re on Wi-Fi</string>
     <string name="settings">Settings</string>
-    <string name="more_settings">All settings</string>
-    <string name="more_settings_how">They are in Autodroid on the phone, behind the gear</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
@@ -85,18 +69,18 @@
     <string name="ahead_10">10 seconds ahead</string>
     <string name="seconds">%1$d s</string>
     <string name="playback_options">Playback options</string>
-    <string name="audio_track">Spoken language</string>
+    <string name="audio_track">Audio track</string>
     <string name="search_hint">Say or type what to look for</string>
-    <string name="places">Browse</string>
-    <string name="back_to">Next: %1$s</string>
-    <string name="now_tap">Tap to go there now</string>
+    <string name="back_to">Up next: %1$s</string>
+    <string name="now_tap">Tap to play now</string>
     <string name="gestures">Gestures</string>
-    <string name="tip_skip">Tap twice</string>
-    <string name="tip_skip_how">10 seconds back on the left, ahead on the right</string>
+    <string name="tip_tap">Tap</string>
+    <string name="tip_tap_how">Shows the title and progress bar. Tap again to pause or play.</string>
+    <string name="tip_skip">Double-tap</string>
+    <string name="tip_skip_how">Left: 10 seconds back. Right: 10 seconds forward.</string>
     <string name="tip_drag">Drag sideways</string>
-    <string name="tip_drag_how">Winds: from edge to edge is the whole video</string>
-    <string name="tip_bar">Time bar</string>
-    <string name="tip_bar_how">Tap the video to see it, then tap a place on it</string>
+    <string name="tip_drag_how">Seeks through the video</string>
+    <string name="tip_bar">Progress bar</string>
     <string name="no_network">No internet right now</string>
     <string name="no_network_hint">The page comes back by itself. Is the phone\'s mobile data on?</string>
     <string name="to_downloads">Show downloads</string>
@@ -104,7 +88,7 @@
     <string name="sign_in_why">Your own subscriptions and playlists, in the car too</string>
     <string name="signed_in">Signed in, on the phone and in the car</string>
     <string name="sign_in_car">Signing in works on the phone</string>
-    <string name="sign_in_car_how">In Autodroid on the phone choose Browse, then Sign in. The car follows.</string>
+    <string name="sign_in_car_how">Open Autodroid on the phone and tap Sign in, above YouTube. The car follows.</string>
     <string name="signed_out">Nobody is signed in</string>
     <string name="signed_out_hint">Sign in with Autodroid on the phone</string>
     <string name="list_failed">YouTube didn\'t answer</string>
@@ -112,7 +96,7 @@
     <string name="list_empty">Empty so far</string>
     <string name="list_empty_hint">Your account has no videos here</string>
     <string name="playlist">This playlist</string>
-    <string name="playing_now">On now</string>
+    <string name="playing_now">Now playing</string>
     <string name="playlist_failed">The list isn\'t there yet</string>
     <string name="playlist_failed_hint">Go back and open it again in a moment</string>
     <string name="sent">On its way to the car screen</string>
@@ -125,7 +109,6 @@
     <string name="search_waits">The search waits until Autodroid is open in the car</string>
     <string name="downloads">Downloads</string>
     <string name="download">Download</string>
-    <string name="download_this">Keep this video on the phone</string>
     <string name="download_share">Download in Autodroid</string>
     <string name="delete">Delete</string>
     <string name="delete_ask">Delete \"%1$s\" from the phone?</string>
@@ -171,4 +154,33 @@
     <string name="channel_updates">New versions</string>
     <string name="update_title">Autodroid %1$s is out</string>
     <string name="update_text">Tap for the download, then install it with KingInstaller</string>
+    <string name="websites">Websites</string>
+    <string name="address_hint">Search or type an address</string>
+    <string name="your_sites">Your sites</string>
+    <string name="your_sites_none">Open a website and tap its star to keep it here.</string>
+    <string name="website">Website</string>
+    <string name="open_site">Open %1$s</string>
+    <string name="search_web">Search the web</string>
+    <string name="open_in_car">Open in the car</string>
+    <string name="keep_site">Keep this site</string>
+    <string name="drop_site">Remove from your sites</string>
+    <string name="general">General</string>
+    <string name="explore">Explore</string>
+    <string name="library">Library</string>
+    <string name="songs_as">Play songs as</string>
+    <string name="songs_song">Song</string>
+    <string name="songs_video">Video</string>
+    <string name="no_version">No other version of this song was found</string>
+    <string name="load_failed">Couldn\'t load</string>
+    <string name="song_failed">Couldn\'t play this song</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="trackpad">Trackpad</string>
+    <string name="pad_on">%1$s, on the car screen</string>
+    <string name="tap_card">Tap the music card on the car screen to watch</string>
+    <string name="pad_move">Slide to move</string>
+    <string name="pad_tap">Tap to click</string>
+    <string name="pad_scroll">Two fingers to scroll</string>
+    <string name="pad_drag">Hold, then slide to drag</string>
+    <string name="refresh">Refresh</string>
+    <string name="pad_text">Text goes to the car</string>
 </resources>

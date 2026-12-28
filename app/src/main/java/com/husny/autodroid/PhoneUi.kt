@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -22,8 +23,8 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
-// The phone app's look (approved design, December 2026): the player on its cover's colour (CoverColor), the rest black,
-// one cream accent for what is live or primary, Barlow Condensed for headings and numbers, Barlow for the rest. Built from plain views; sizes in dp.
+// The phone app's look (approved design, December 2026): black, the player as YouTube Music has it,
+// one cream accent for what is live or primary, Roboto as in YouTube's own pages. Built from plain views; sizes in dp.
 internal const val BG = 0xFF000000.toInt()
 internal const val PANEL = 0xFF0B0C0D.toInt()
 internal const val RAISED = 0xFF1A1D20.toInt()
@@ -39,8 +40,7 @@ internal const val WARN = 0xFFE8B86D.toInt()
 internal val Int.px get() = (this * Resources.getSystem().displayMetrics.density).toInt()
 
 internal enum class Face(val font: Int) {
-    BODY(R.font.barlow_medium), LIGHT(R.font.barlow_regular), BOLD(R.font.barlow_semibold),
-    HEAD(R.font.barlow_condensed_semibold), NUMBER(R.font.barlow_condensed_medium),
+    BODY(R.font.roboto_medium), LIGHT(R.font.roboto_regular), BOLD(R.font.roboto_bold), HEAD(R.font.roboto_bold), NUMBER(R.font.roboto_medium),
 }
 
 internal fun Context.label(text: CharSequence, size: Float = 16f, color: Int = INK, face: Face = Face.BODY, lines: Int = 0) = TextView(this).apply {
@@ -128,7 +128,7 @@ internal fun Context.toggle(on: Boolean, name: CharSequence, changed: (Boolean) 
 }
 
 /** Two or three choices side by side; the chosen one is filled. */
-internal class Segments(ctx: Context, private val names: List<CharSequence>, chosen: Int, height: Int = 56, size: Float = 16f, private val pick: (Int) -> Unit) : LinearLayout(ctx) {
+internal class Segments(ctx: Context, private val names: List<CharSequence>, chosen: Int, height: Int = 56, size: Float = 16f, private val fill: Int = ACCENT, private val pick: (Int) -> Unit) : LinearLayout(ctx) {
     private var at = -1
 
     init {
@@ -146,11 +146,12 @@ internal class Segments(ctx: Context, private val names: List<CharSequence>, cho
     }
 
     fun select(i: Int) {
+        if (i == at) return // the player asks twice a second
         at = i
         for (n in 0 until childCount) (getChildAt(n) as TextView).run {
             val on = n == i
             isSelected = on
-            background = pressable(if (on) box(ACCENT, 7) else null, 7)
+            background = pressable(if (on) box(fill, 7) else null, 7)
             setTextColor(if (on) ON_ACCENT else INK2)
             typeface = resources.getFont((if (on) Face.BOLD else Face.BODY).font)
         }
@@ -169,9 +170,18 @@ internal fun <T : View> T.pad(l: Int, t: Int = l, r: Int = l, b: Int = t) = appl
 
 internal fun Context.divider() = View(this).apply { setBackgroundColor(LINE); layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, 1.px)) }
 
-/** A screen with a back arrow, [title] and [body]; [body] scrolls when it doesn't fit, if [scroll]. */
-internal fun Activity.phoneScreen(title: Int, body: View, back: Int = R.drawable.p_back, scroll: Boolean = true) = setContentView(column(
-    row(iconButton(back, R.string.back) { finish() }, label(getString(title), 24f, face = Face.HEAD, lines = 1).sized(0, -2, 1f, start = 4)).pad(4, 0).sized(-1, 56),
+/** This screen comes up out of the bar that opens it, and goes back down into it: for onCreate, and for finish (not [opens]). */
+internal fun Activity.slides(opens: Boolean = true) {
+    if (Build.VERSION.SDK_INT >= 34) {
+        if (!opens) return
+        overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.player_up, R.anim.player_stay)
+        overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.player_stay, R.anim.player_down)
+    } else @Suppress("DEPRECATION") if (opens) overridePendingTransition(R.anim.player_up, R.anim.player_stay) else overridePendingTransition(R.anim.player_stay, R.anim.player_down)
+}
+
+/** A screen with a back arrow, [title] or what is in its place ([head]), and [body]; [body] scrolls when it doesn't fit, if [scroll]. */
+internal fun Activity.phoneScreen(title: Int, body: View, back: Int = R.drawable.p_back, scroll: Boolean = true, end: View? = null, head: View = label(getString(title), 24f, face = Face.HEAD, lines = 1)) = setContentView(column(
+    row(iconButton(back, R.string.back) { finish() }, head.sized(0, -2, 1f, start = 4), end).pad(4, 0).sized(-1, 56),
     (if (scroll) ScrollView(this).apply { isFillViewport = true; addView(body, ViewGroup.LayoutParams(-1, -2)) } else body).sized(-1, 0, 1f),
 ).apply { setBackgroundColor(BG) })
 

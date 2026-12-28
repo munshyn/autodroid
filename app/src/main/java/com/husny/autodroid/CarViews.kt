@@ -1,13 +1,16 @@
 package com.husny.autodroid
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.Drawable
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
@@ -27,7 +30,7 @@ internal fun words(ctx: Context, size: Float, text: Int = 0, color: Int = Color.
     if (text != 0) setText(text)
     textSize = size
     setTextColor(color)
-    if (bold) typeface = Typeface.DEFAULT_BOLD
+    typeface = resources.getFont((if (bold) Face.BOLD else Face.LIGHT).font)
     gravity = Gravity.CENTER
     maxLines = lines
     ellipsize = TextUtils.TruncateAt.END
@@ -197,9 +200,9 @@ internal class HomePanel(ctx: Context) : Layer(ctx) {
 
 /** What a finger can do to a video, for which there are no buttons: what, how, and an icon. */
 internal val GESTURES = listOf(
+    Triple(R.string.tip_tap, R.string.tip_tap_how, R.drawable.ic_pause),
     Triple(R.string.tip_skip, R.string.tip_skip_how, R.drawable.ic_forward_10),
     Triple(R.string.tip_drag, R.string.tip_drag_how, R.drawable.ic_fast_forward),
-    Triple(R.string.tip_bar, R.string.tip_bar_how, R.drawable.ic_skip_next),
 )
 
 /** Tells of the gestures at the first videos, until somebody touches the screen. */
@@ -262,44 +265,186 @@ internal class DriveCover(ctx: Context) : Layer(ctx) {
     fun room(wanted: Boolean) { art.visibility = if (wanted) GONE else VISIBLE }
 }
 
-/** The next turn of the route in Google Maps or Waze, in the corner where reading begins. */
-internal class TurnCard(ctx: Context) : Layer(ctx) {
-    private val arrow = ImageView(ctx)
-    private val app = ImageView(ctx).apply { background = oval(Color.BLACK); setPadding(dp(2), dp(2), dp(2), dp(2)) }
-    private val far = words(ctx, 32f, bold = true, lines = 1).steady().apply { includeFontPadding = false; gravity = Gravity.START }
-    private val what = words(ctx, 20f, color = 0xDEFFFFFF.toInt()).apply { maxWidth = dp(290); gravity = Gravity.START }
-    private val card = box(vertical = false).apply {
-        setPaddingRelative(dp(14), dp(12), dp(20), dp(14))
-        addView(FrameLayout(ctx).apply {
-            addView(arrow, LayoutParams(-1, -1))
-            addView(app, LayoutParams(dp(30), dp(30), Gravity.BOTTOM or Gravity.END))
-        }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { marginEnd = dp(14) })
-        addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(far); addView(what) })
+/** The song that plays while one looks through YouTube Music's lists: its cover, round, in the corner. A tap opens it. */
+internal class SongBubble(ctx: Context) : FrameLayout(ctx) {
+    private val art = ImageView(ctx).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = oval(0xFF303134.toInt())
+        clipToOutline = true
+    }
+    private val ring = FrameLayout(ctx).apply {
+        background = oval(Color.WHITE)
+        elevation = dp(8).toFloat()
+        setPadding(dp(3), dp(3), dp(3), dp(3))
+        addView(art, LayoutParams(-1, -1))
     }
 
-    init { addView(card, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = dp(12); marginStart = dp(12) }) }
-
-    /** [from]: the icon of the app that has the route. */
-    fun show(turn: Turn?, from: Drawable?) {
-        turn ?: return leave()
-        val new = shown && turn.what != what.text.toString()
-        far.text = turn.far
-        far.visibility = if (turn.far.isEmpty()) GONE else VISIBLE
-        what.text = turn.what
-        what.visibility = if (turn.what.isEmpty()) GONE else VISIBLE
-        // Maps draws its arrow in black.
-        arrow.imageTintList = tint(Color.WHITE)
-        if (turn.arrow == null) arrow.setImageResource(Way.of(turn.what).icon) else arrow.setImageIcon(turn.arrow)
-        app.setImageDrawable(from)
-        app.visibility = if (from == null) GONE else VISIBLE
-        appear()
-        // Another turn, not just a few metres less: worth a look.
-        if (new) card.run {
-            pivotX = if (layoutDirection == LAYOUT_DIRECTION_RTL) width.toFloat() else 0f
-            pivotY = 0f
-            scaleX = 0.96f
-            scaleY = 0.96f
-            animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
-        }
+    init {
+        visibility = GONE
+        addView(ring, LayoutParams(dp(SIZE), dp(SIZE), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(16); marginEnd = dp(16) })
+        art(null)
     }
+
+    fun art(cover: Bitmap?) {
+        val none = cover == null
+        (ring.background as GradientDrawable).setColor(accentOf(cover).light)
+        val pad = if (none) dp(20) else 0
+        art.setPadding(pad, pad, pad, pad)
+        art.imageTintList = if (none) tint(Color.WHITE) else null
+        if (none) art.setImageResource(R.drawable.ic_headphones) else art.setImageBitmap(cover)
+    }
+
+    fun show(on: Boolean) { visibility = if (on) VISIBLE else GONE }
+
+    /** Whether [x], [y] of the page is on it, or so near that nothing else is meant. */
+    fun at(x: Float, y: Float) = visibility == VISIBLE && x >= ring.left - dp(8) && x <= ring.right + dp(8) && y >= ring.top - dp(8) && y <= ring.bottom + dp(8)
+
+    private companion object { const val SIZE = 76 }
+}
+
+/** "0:17 / 2:43". */
+internal fun times(ms: Long, length: Long) = clock(ms / 1000) + " / " + clock(length / 1000)
+
+/** How far a song is, as YouTube Music's app for Android Auto draws it; [round]: a video, as YouTube does. A finger on it tells [to] a moment. */
+@SuppressLint("ViewConstructor")
+internal class TimeLine(ctx: Context, private val to: (Long) -> Unit = {}, private val round: Boolean = false) : View(ctx) {
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var part = 0f
+    private var length = 0L
+    var color = Color.WHITE
+        set(c) { field = c; invalidate() }
+
+    fun at(ms: Long, length: Long) {
+        this.length = length
+        val now = if (length > 0) (ms.toFloat() / length).coerceIn(0f, 1f) else 0f
+        // Only what moves it by a pixel is worth drawing.
+        if ((now * width).toInt() != (part * width).toInt() || now == 0f) { part = now; invalidate() }
+    }
+
+    override fun onDraw(c: Canvas) {
+        val y = height / 2f
+        val r = dp(2).toFloat()
+        val x = part * width
+        fun bar(from: Float, end: Float, high: Float, color: Int) { pen.color = color; c.drawRoundRect(from, y - high, end, y + high, r, r, pen) }
+        bar(0f, width.toFloat(), r, 0x4DFFFFFF)
+        bar(0f, x, r, color)
+        if (round) return c.drawCircle(x.coerceIn(3 * r, width - 3 * r), y, 3 * r, pen)
+        bar(width - 2 * r, width.toFloat(), r, color)
+        x.coerceIn(r, width - r).let { bar(it - r, it + r, dp(12).toFloat(), color) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.action == MotionEvent.ACTION_UP && length > 0) to((e.x / width * length).toLong().coerceIn(0, length))
+        return true
+    }
+}
+
+/** Over a song's video: what YouTube has over its own, as long as the car's buttons are up. */
+internal class VideoStrip(ctx: Context) : FrameLayout(ctx) {
+    private val name = words(ctx, 24f, lines = 1).apply { gravity = Gravity.START; typeface = resources.getFont(Face.BODY.font) }
+    private val who = words(ctx, 16f, color = DIM, lines = 1).apply { gravity = Gravity.START }
+    private val time = words(ctx, 18f, lines = 1).steady()
+    private val line = TimeLine(ctx, round = true).apply { color = 0xFFFF0033.toInt() }
+    private val back = glyph(ctx, R.drawable.ic_arrow_back).apply { setPadding(dp(14), dp(14), dp(14), dp(14)); background = oval(0x80000000.toInt()) }
+    private var ms = 0L
+    private var since = 0L
+    private var length = 0L
+    private var going = false
+    private val tick = object : Runnable { override fun run() { draw(); if (visibility == VISIBLE) postDelayed(this, 500) } }
+
+    init {
+        visibility = GONE
+        addView(back, LayoutParams(dp(56), dp(56)).apply { topMargin = dp(16); marginStart = dp(16) })
+        addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(48), dp(12), 0)
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0xB3000000.toInt()))
+            addView(name)
+            addView(who)
+            addView(time, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); marginStart = dp(22) })
+            addView(line, LinearLayout.LayoutParams(-1, dp(44)).apply { marginStart = dp(18); marginEnd = dp(18) })
+        }, LayoutParams(-1, -2, Gravity.BOTTOM))
+    }
+
+    fun song(title: String, artist: String) { name.text = title; who.text = artist }
+
+    fun position(ms: Long, length: Long, playing: Boolean) { this.ms = ms; this.length = length; going = playing; since = SystemClock.elapsedRealtime() }
+
+    private fun draw() {
+        val now = ms + if (going) SystemClock.elapsedRealtime() - since else 0
+        line.at(now, length)
+        time.text = times(now, length)
+    }
+
+    fun show(on: Boolean) {
+        if (on == (visibility == VISIBLE)) return
+        visibility = if (on) VISIBLE else GONE
+        removeCallbacks(tick)
+        if (on) tick.run()
+    }
+
+    fun onBack(x: Float, y: Float) = visibility == VISIBLE && x <= back.right + dp(8) && y <= back.bottom + dp(8)
+
+    /** Where a finger may be to mean a moment, from [left], [top] of the screen; null while it isn't there. */
+    fun bar(left: Int, top: Int): Box? {
+        if (visibility != VISIBLE || line.width == 0) return null
+        val y = top + (line.parent as View).top + line.top
+        return Box(left + line.left, y, left + line.right, y + line.height)
+    }
+}
+
+/** A line of [Menu]: [value] is what it is set to now; [on]: one is there already. */
+internal class MenuItem(val icon: Int, val name: String, val value: String? = null, val on: Boolean = false, val act: () -> Unit)
+
+/**
+ * The list under one of the car's buttons. Android Auto's own buttons open none, so it is drawn on the page, below where they are: circles of
+ * 64 dp, 76 dp apart, from the end of the top edge.
+ */
+internal class Menu(ctx: Context) : Layer(ctx) {
+    private val list = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(0xFA202124.toInt()) }
+        elevation = dp(8).toFloat()
+    }
+    private var items = emptyList<MenuItem>()
+    private var of = -1
+
+    init { addView(list) }
+
+    /** Opens [new] under button [n] of [all], or closes it if it is that one's already. [height]: of the page. */
+    fun toggle(n: Int, all: Int, new: List<MenuItem>, height: Int) {
+        if (shown && of == n) return leave()
+        of = n
+        items = new
+        list.removeAllViews()
+        val room = height - dp(TOP) - dp(20)
+        val high = minOf(dp(56), room / new.size)
+        for (item in new) list.addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(14), 0)
+            if (item.on) background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(0x24FFFFFF) }
+            addView(glyph(context, item.icon), LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(14) })
+            addView(words(context, 20f, lines = 1).apply { text = item.name; gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (item.value != null) addView(words(context, 18f, color = DIM, lines = 1).apply { text = item.value }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+        }, LinearLayout.LayoutParams(-1, high))
+        // As far to the end as its button, unless that leaves too little of it on the page.
+        val wide = dp(if (new.any { it.value != null }) 300 else 250)
+        val end = (dp(12) + (all - 1 - n) * dp(76)).coerceAtMost(((parent as View).width - wide - dp(8)).coerceAtLeast(0))
+        list.layoutParams = LayoutParams(wide, -2, Gravity.TOP or Gravity.END).apply { topMargin = dp(TOP); marginEnd = end }
+        appear(120)
+        leaveAfter(12_000)
+    }
+
+    /** A finger at [x], [y] of the page: on one of its lines, or beside it, which closes it. */
+    fun tap(x: Float, y: Float) {
+        leave()
+        if (x < list.left || x > list.right) return
+        for (i in items.indices) list.getChildAt(i)?.let { if (y >= list.top + it.top && y < list.top + it.bottom) return items[i].act() }
+    }
+
+    override fun leave() { of = -1; visibility = GONE }
+
+    private companion object { const val TOP = 84 }
 }

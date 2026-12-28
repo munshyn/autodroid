@@ -11,14 +11,17 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
+import android.os.Message
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -44,9 +47,23 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
     private val seek = SeekPanel(view)
     private val tips = Tips(view)
     private val cover = DriveCover(view)
-    private val turn = TurnCard(view)
+    private val bubble = SongBubble(view)
     private val home = HomePanel(view)
-    private val lyrics = LyricsPanel(view, { tell("previous()") }, { tell(Page.TOGGLE) }, { tell("next()") }) { lyricsWanted = false; showLyrics() }
+    private val menu = Menu(view)
+    private val lyrics: LyricsPanel = LyricsPanel(view, object : LyricsPanel.Act {
+        override fun previous() = tell("previous()")
+        override fun toggle() = chosen.let { if (it != null && lyrics.failed) choose(it) else tell(Page.TOGGLE) }
+        override fun next() = tell("next()")
+        override fun close() = closeSong()
+        override fun to(ms: Long) { if (chosen == null) tell(Page.to(ms / 1000.0)) }
+    })
+    private val lists = MusicLists(view, object : MusicLists.Act {
+        override fun ask(n: Int, what: String) = tell("list($n, $what)")
+        override fun play(song: Entry) = choose(song)
+    })
+    private val strip = VideoStrip(view)
+    /** The phone's trackpad moves it. */
+    val pointer = Pointer(view, stack)
     private val glide = Glide(view, web)
     private val speed = Speed(ctx) { showCover() }
     private val offline = OfflineSite.of(ctx)
@@ -60,11 +77,13 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
     val music get() = Links.isMusic(url)
     /** A website that isn't YouTube's, and its video. */
     val onSite get() = Links.isSite(url)
-    private val site = SiteVideo(web, { Settings.on(settings, "fullscreen") }, ::heard) { played(false); screen.refresh() }
+    private val site = SiteVideo(web, { adsOut }, ::heard, { played(false); screen.refresh() }, ::asked)
     /** There is a video for the car's buttons. */
     val siteVideo get() = onSite && site.any
     /** A video has the screen, and the fingers are for it. */
-    val watching get() = if (onSite) siteVideo && filling != null else Links.isWatch(url)
+    val watching get() = if (onSite) siteVideo && filling != null else musicVideo || Links.isWatch(url)
+    /** A song's video on YouTube Music: it works as one on YouTube. */
+    val musicVideo get() = music && songOpen && songVideo
     private val agent = web.settings.userAgentString
 
     private fun build() {
@@ -84,6 +103,8 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
                 filled()
             }
 
+            override fun onCreateWindow(view: WebView, dialog: Boolean, gesture: Boolean, result: Message) = siteWindow(view, gesture, result, { address, link -> adsOut && Ads.unwanted(address, url, link) }, ::go)
+
             override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: JsResult) = Page.leave(result)
 
             // For films with copy protection, as every browser allows; whether they play here is up to the site.
@@ -92,7 +113,8 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
                 if (film in r.resources) r.grant(arrayOf(film)) else r.deny()
             }
         }
-        for (v in listOf(web, flash, seek, tips, lyrics.view, noNet, cover, turn, home)) stack.addView(v, FrameLayout.LayoutParams(-1, -1))
+        for (v in listOf(web, strip, flash, seek, tips, lists, lyrics.view, noNet, bubble, cover, home, menu)) stack.addView(v, FrameLayout.LayoutParams(-1, -1))
+        stack.addView(pointer)
         window.setContentView(FrameLayout(view).apply { addView(stack) })
         window.show()
     }
@@ -101,22 +123,88 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
 
     fun load(address: String) {
         stay()
-        go(address)
+        val there = music
+        if (!Links.isMusic(address)) return go(address)
+        val song = Links.video(address)
+        if (song != null) {
+            if (!there) go(address)
+            return choose(Entry("", video = song, play = JSONObject().put("videoId", song).putOpt("playlistId", Links.list(address)).toString()), there)
+        }
+        // The page plays on under the app's lists.
+        if (there) closeSong() else go(Links.MUSIC)
+        if (!behind(address)) lists.browse(MusicPage.root(address))
+    }
+
+    /** Opens the list that [address] is; false if it is none. */
+    private fun behind(address: String): Boolean {
+        lists.open(MusicPage.behind(address) ?: return false, Links.query(address, "q")?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty())
+        return true
+    }
+
+    /** Home, explore or library of YouTube Music. */
+    fun browse(n: Int) { stay(); closeSong(); lists.browse(n) }
+    /** Which of them is open; -1: another list, or a song. */
+    val tab get() = if (songOpen) -1 else lists.tab
+
+    fun searchMusic(words: String) { stay(); closeSong(); lists.search(words) }
+
+    // ---- a song that somebody chose: its screen is there at once, with what the list knows of it, and the page follows
+
+    private var chosen: Entry? = null
+    private var before = "" // what played until then
+
+    private fun choose(song: Entry, start: Boolean = true) {
+        chosen = song
+        before = Links.video(url).takeIf { heardSong }.orEmpty()
+        songOpen = true
+        songVideo = false
+        lyrics.song(song.title, song.by)
+        lyrics.art(Covers.any(song.art))
+        lyrics.position(0, 0, false)
+        lyrics.starts()
+        showLyrics()
+        screen.refresh()
+        ui.removeCallbacks(notThere)
+        ui.postDelayed(notThere, START_MS)
+        if (start) ask("start(${song.play})") { if (it != "true" && chosen === song && song.video.isNotEmpty()) go(Links.song(song.video)) }
+    }
+
+    private val notThere = Runnable { if (chosen != null && music) lyrics.fail() }
+
+    /** The page plays [id]: is it what was chosen? */
+    private fun arrived(id: String): Boolean {
+        val song = chosen ?: return true
+        if (id != song.video && id == before) return false
+        chosen = null
+        ui.removeCallbacks(notThere)
+        return true
+    }
+
+    private fun closeSong() {
+        chosen = null
+        ui.removeCallbacks(notThere)
+        songOpen = false
+        tell("close()")
+        showLyrics()
+        screen.refresh()
     }
 
     /** The page is or will be at [address]: what belongs to the one before goes. */
     private fun moved(address: String) {
         val was = url
         Car.url = address
-        if (Links.isMusic(was) != music) { words.clear(); lyricsWanted = true }
+        if (!onSite) pointer.show(false) // a finger that rested on the website leaves it
+        if (Links.isMusic(was) != music) { chosen = null; words.clear(); noSong() }
         showLyrics()
         if (Links.video(was) != Links.video(address)) { nextIs = false; previousIs = false }
     }
 
     private fun go(address: String) {
+        if (Links.isSite(address)) Ads.prepare(ctx)
+        web.settings.setSupportMultipleWindows(Links.isSite(address))
+        web.settings.javaScriptCanOpenWindowsAutomatically = Links.isSite(address) // see onCreateWindow
         moved(address)
-        // Many a site sends the WebView of an app away, and is fine with the same browser under its own name.
-        val name = if (onSite) agent.replace("; wv", "") else agent
+        val name = Page.agent(agent, address)
         if (web.settings.userAgentString != name) web.settings.userAgentString = name
         web.loadUrl(address)
     }
@@ -131,36 +219,39 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         build()
         autoplay()
         settings.registerOnSharedPreferenceChangeListener(changed)
-        Turns.changed = showTurn
-        showTurn()
         speed.watch(Settings.on(settings, "audioWhileMoving"))
         place()
-        go(Links.resumed(Car.first(ctx), Car.left))
+        val first = Links.resumed(Car.first(ctx), Car.left)
+        go(first)
+        if (music) { lists.browse(MusicPage.root(first)); behind(first) }
     }
 
     fun end() {
         settings.unregisterOnSharedPreferenceChangeListener(changed)
-        if (Turns.changed === showTurn) Turns.changed = null
         ui.removeCallbacksAndMessages(null)
         speed.watch(false)
         glide.stop()
         lyrics.release()
         client.release()
         site.forget()
-        web.destroy()
+        pointer.show(false)
         window.dismiss()
+        (web.parent as? ViewGroup)?.removeView(web) // or WebView keeps hold of the window, and of all of this page
+        web.destroy()
         display.release()
     }
 
     fun surface(s: Surface?) {
         display.surface = s
         seen = s != null
-        if (!seen) stay()
+        if (!seen) { stay(); menu.leave() }
     }
 
     fun tell(what: String) = if (onSite) site.tell(what) else web.evaluateJavascript(Page.call(what), null)
     fun ask(what: String, then: (String?) -> Unit) = if (onSite) then(null) else web.evaluateJavascript(Page.call(what), then)
     fun reload() = web.reload()
+    /** The website's start page. */
+    fun home() { stay(); filling?.second?.onCustomViewHidden(); go(Links.start(url)) }
     fun back() { stay(); filling?.second?.onCustomViewHidden() ?: web.goBack() }
 
     // Changed on the phone or in the car's own list, or by the page itself: then it is told what it knows.
@@ -169,7 +260,6 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         when (key) {
             "autoplay" -> autoplay()
             "textZoom" -> web.settings.textZoom = Settings.pick(settings, Settings.TEXT).toInt()
-            "navOverlay" -> showTurn()
             "audioWhileMoving", "locationGrantedAt" -> { speed.watch(Settings.on(settings, "audioWhileMoving")); showCover() }
         }
     }
@@ -182,24 +272,24 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
 
     // ---- the page itself
 
-    private fun unwanted(host: String?) = AdHosts.has(host) && Settings.on(settings, "skipAds")
+    private val adsOut get() = onSite && Settings.on(settings, "skipAds")
 
     private val client: Retry = object : Retry(ctx, noNet) {
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
             site.forget()
+            noSong()
         }
 
         override fun loaded() {
             late()
-            if (music) web.evaluateJavascript(Page.wash(washOf(Now.art)), null)
-            if (lyrics.shown) tell("covered(true)")
+            if (music) tell("covered(${lists.shown})")
             tell("strips($strips)")
         }
 
         override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
             // YouTube's own ads come with its answers, see ads.js.
-            if (onSite && !r.isForMainFrame && unwanted(r.url.host)) return WebResourceResponse("text/plain", "utf-8", 200, "OK", mapOf("Access-Control-Allow-Origin" to "*"), java.io.InputStream.nullInputStream())
+            if (adsOut) Ads.answer(ctx, r, url)?.let { return it }
             val address = r.url.toString()
             if (!address.startsWith(Links.YOUTUBE)) return null
             val range = r.requestHeaders.entries.find { it.key.equals("Range", ignoreCase = true) }?.value
@@ -210,7 +300,7 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
             // Google's form needs a keyboard, which the car doesn't have.
             if (r.isForMainFrame && Links.isSignIn(r.url.toString())) return true.also { screen.signIn() }
             // A click on a site may be sold to an advertiser.
-            if (onSite && unwanted(r.url.host)) return true
+            if (adsOut && r.isForMainFrame && Ads.unwanted(r.url.toString(), url, null)) return true
             return r.url.scheme !in setOf("http", "https", "about", "data", "blob") // links to apps, which this page can't open
         }
 
@@ -247,6 +337,18 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         @JavascriptInterface
         fun song(id: String, title: String, artist: String, art: String, ms: Double, length: Double, ad: Boolean) = main { if (music) sung(id, title, artist, art, ms.toLong(), length.toLong(), ad) }
         @JavascriptInterface fun words(id: String, json: String) = main { words.page(id, pageLyrics(json)) }
+        @JavascriptInterface fun view(open: Boolean, video: Boolean) = main { if (music) viewed(open, video) }
+        @JavascriptInterface fun video(id: String) = main { hasVideo = id }
+        @JavascriptInterface fun ready() = main { if (music) lists.ready() }
+        @JavascriptInterface fun list(n: Int, json: String) = main { lists.answer(n, json) }
+        @JavascriptInterface fun noOther() = main { CarToast.makeText(ctx, R.string.no_version, CarToast.LENGTH_LONG).show() }
+    }
+
+    private var tapped = 0L
+
+    /** A website's text box: only for a finger on it, not for a page that wants the keyboard by itself. */
+    private fun asked(what: String, words: String, fill: (String) -> Unit) {
+        if (onSite && screen.front && SystemClock.uptimeMillis() - tapped < 2000) Car.typing?.invoke(what, words, fill) ?: screen.type(what, words, fill)
     }
 
     /** What a website's video does. */
@@ -326,7 +428,8 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
     }
 
     private val goingHome = Runnable { goHome() }
-    fun goHome() = load(Settings.pick(settings, Settings.HOME))
+    /** The start page of what is open: YouTube's, YouTube Music's or the website's. */
+    fun goHome() = load(Settings.start(settings, url))
 
     /** No going home after all. */
     fun stay() {
@@ -349,47 +452,103 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         roomForHome()
     }
 
-    private val showTurn: () -> Unit = {
-        val now = if (Settings.on(settings, "navOverlay")) Turns.now else null
-        turn.show(now, now?.let { runCatching { ctx.packageManager.getApplicationIcon(it.app) }.getOrNull() })
-    }
-
     // ---- songs
 
-    private var lyricsWanted = true
+    /** The page has a song's or a video's own page open, not the lists; and it is a video's. */
+    var songOpen = false
+        private set
+    var songVideo = false
+        private set
+    val song get() = music && words.any
     private var ad = false
+    private var heardSong = false // the page has a song of its own to go back to
+
+    /** A page that begins anew has no song open; it tells only once it has one. */
+    private fun noSong() {
+        songOpen = chosen != null
+        songVideo = false
+        heardSong = false
+        showLyrics()
+    }
+
+    private var pageVideo = false
+
+    private fun viewed(open: Boolean, video: Boolean) {
+        pageVideo = video
+        if (chosen != null) return // it is still on the way to it
+        songOpen = open
+        songVideo = video
+        showLyrics()
+        waitAlone()
+        screen.refresh()
+    }
 
     private fun sung(id: String, title: String, artist: String, art: String, ms: Long, length: Long, ad: Boolean) {
         this.ad = ad
+        val was = chosen != null
+        if (was && (ad || !arrived(id))) return
+        if (was) songVideo = pageVideo
+        heardSong = true
         Now.about(title, artist, art, { Now.picture(art) }) { cover ->
-            lyrics.art(cover)
-            web.evaluateJavascript(Page.wash(washOf(cover)), null)
+            if (!this.ad) {
+                lyrics.art(cover)
+                lists.playing(Links.video(url).orEmpty(), accentOf(cover).light)
+            }
+            bubble.art(cover)
             showCover()
         }
         if (!ad) {
             Now.at(ms, length)
             Car.left = id to (ms / 1000).toInt()
-            if (words.song(id, title, artist, length)) {
+            if (words.song(id, title, artist, length) || was) {
                 Car.url = Links.song(id) // the page's own address often stays that of the list
-                lyrics.song(title, artist, length)
-                lyrics.art(Now.art)
+                lyrics.song(title, artist)
+                if (was) lyrics.starts()
+                if (!was || Now.art != null) lyrics.art(Now.art) // until then that of the list
                 words.lines?.let(lyrics::lyrics)
+                lists.playing(id, accentOf(Now.art).light)
             }
-            lyrics.position(ms, Now.playing)
+            lyrics.position(ms, length, Now.playing)
+            strip.song(title, artist)
+            strip.position(ms, length, Now.playing)
         }
         showLyrics()
         // While another app is in front the media card has the line.
-        Card.line(if (ad || seen) "" else cardLine(words.lines, ms))
+        Card.sing(if (ad || seen) null else words.lines, ms)
+        if (!ad) screen.heard(id)
     }
 
-    /** The lyrics button: they come and go. */
-    fun toggleLyrics() { lyricsWanted = !lyrics.shown; showLyrics() }
-    fun hideLyrics() { lyricsWanted = false; showLyrics() }
+    private var askedFor = ""
+    private var hasVideo = "" // the last song that turned out to have one
 
+    /** For the phone's switch: whether the video is on; null for a song that has none. The page is asked once for each song, and only by this. */
+    fun version(): Boolean? {
+        if (!heardSong || ad) return null
+        if (songVideo) return true
+        val id = Links.video(url) ?: return null
+        if (askedFor != id) { askedFor = id; tell("look()") }
+        return if (hasVideo == id) false else null
+    }
+
+    fun turn(video: Boolean) { if (chosen == null) tell("turn($video)") }
+
+    /** The song that plays, or its video, over the lists again. */
+    private fun openSong() {
+        tell("open()")
+        if (songVideo) return
+        songOpen = true
+        showLyrics()
+        screen.refresh()
+    }
+
+    /** A song that is open has its own screen over the page, a video what YouTube has over one. */
     private fun showLyrics() {
-        val on = lyricsWanted && !ad && words.any && music
-        if (on == lyrics.shown) return
-        lyrics.show(on)
+        bubble.show(music && heardSong && !songOpen)
+        strip.show(musicVideo && strips && !ad)
+        lyrics.show(music && songOpen && !songVideo && (chosen != null || words.any))
+        val on = music && !musicVideo
+        if (on == lists.shown) return
+        lists.visibility = if (on) View.VISIBLE else View.GONE
         if (music) tell("covered($on)")
     }
 
@@ -406,7 +565,7 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         if (at.width != b.width || at.height != b.height || at.leftMargin != b.left || at.topMargin != b.top) stack.layoutParams =
             FrameLayout.LayoutParams(b.width, b.height).apply { leftMargin = b.left; topMargin = b.top }
         val now = area.buttons(SystemClock.uptimeMillis(), screen.pinned, alone)
-        if (now != strips) { strips = now; tell("strips($now)") }
+        if (now != strips) { strips = now; tell("strips($now)"); showLyrics() }
     }
 
     private val placing = Runnable { place() }
@@ -449,16 +608,25 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         if (kotlin.math.abs(speed) >= Drag.SLOWEST) glide.start(d.fling(speed), Links.isHome(url))
     }
 
+    /** The list under button [n] of [all]. */
+    fun menu(n: Int, all: Int, items: List<MenuItem>) {
+        touched()
+        buttonsShown()
+        menu.toggle(n, all, items, area.page.height)
+    }
+
     private fun touched() {
         if (tips.shown) tips.leave()
         waitAlone()
     }
 
-    private fun where(then: (Place) -> Unit) = if (onSite) then(Place.whole(stack.width, stack.height, Now.ms, Now.length, area.page.left, area.page.top)) else ask("place()") { then(Place.of(it, view.resources.displayMetrics.density, area.page.left, area.page.top)) }
+    private fun where(then: (Place) -> Unit) = if (musicVideo) then(Place(Box(area.page.left, area.page.top, area.page.right, area.page.bottom), strip.bar(area.page.left, area.page.top), Now.length, maxOf(0, Now.ms))) else if (onSite) then(Place.whole(stack.width, stack.height, Now.ms, Now.length, area.page.left, area.page.top)) else ask("place()") { then(Place.of(it, view.resources.displayMetrics.density, area.page.left, area.page.top)) }
 
     fun scroll(dx: Float, dy: Float) {
         touched()
+        menu.leave()
         if (lyrics.shown) return lyrics.scroll(dy)
+        if (lists.shown) return lists.drag(dx, dy)
         ui.removeCallbacks(dragOver)
         ui.postDelayed(dragOver, 300)
         val d = drag ?: Drag(watching, Now.length, dx, dy).also { new ->
@@ -482,7 +650,8 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
 
     private fun showSeek(d: Drag) = seek.show(d.moment(from, stack.width, Now.length), from, Now.length)
 
-    fun fling(y: Float) {
+    fun fling(x: Float, y: Float) {
+        if (lists.shown && !lyrics.shown) return lists.fling(x, y)
         val d = drag ?: return
         if (lyrics.shown || d.does == Drag.Does.SEEK) return // a seek waits for its 300 ms
         ui.removeCallbacks(lifted)
@@ -494,6 +663,9 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
     /** The host makes a zoom by 2 of a double tap. */
     fun doubleTap(x: Float, y: Float) {
         touched()
+        ui.removeCallbacks(pausing)
+        // Its first tap was taken for a single one: a slow finger, or a slow host.
+        if (SystemClock.uptimeMillis() - pausedAt < 3 * DOUBLE_MS) { pausedAt = 0; tell(Page.TOGGLE) }
         if (watching) where {
             val seconds = it.skip(x, y)
             if (seconds == 0) return@where
@@ -504,24 +676,39 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
 
     fun tap(x: Float, y: Float) {
         touched()
+        if (menu.shown) return menu.tap(x - area.page.left, y - area.page.top)
+        if (!cover.shown && noNet.visibility != View.VISIBLE && bubble.at(x - area.page.left, y - area.page.top)) return openSong()
+        tapped = SystemClock.uptimeMillis()
         val hidden = area.hidden
         buttonsShown()
-        if (lyrics.shown) { // has buttons of its own, which work at the first tap
+        if (strip.onBack(x - area.page.left, y - area.page.top)) return closeSong()
+        if (lyrics.shown) { // its buttons work at the first tap
             if (hidden) screen.redraw()
             return press(x, y)
+        }
+        if (lists.shown && !home.shown && !cover.shown && noNet.visibility != View.VISIBLE) {
+            if (hidden) screen.redraw()
+            return lists.tap(x - area.page.left, y - area.page.top)
         }
         when {
             glide.moving -> glide.stop()
             home.shown -> goHome()
             noNet.visibility == View.VISIBLE -> screen.downloads()
             alone -> { alone = false; place(); screen.refresh() }
-            // Since 18.3 Android Auto brings its buttons back only with a new template. This tap was for them.
-            hidden -> screen.redraw()
+            // Since 18.3 Android Auto brings its buttons back only with a new template. Over a video this tap was for them, a list takes it.
+            hidden -> { screen.redraw(); if (!watching) press(x, y) }
             !watching -> press(x, y)
-            // The player doesn't take a tap on its bar without a finger that moves.
-            else -> where { p -> p.moment(x, y)?.let { tell(Page.to(it / 1000.0)) } ?: press(x, y) }
+            // With title and time bar there: a tap on the bar goes to its moment, one on the picture stops the video or plays it again.
+            else -> where { p ->
+                val moment = p.moment(x, y)
+                if (moment != null) tell(Page.to(moment / 1000.0)) else if (onSite || p.skip(x, y) == 0) press(x, y) else ui.postDelayed(pausing, DOUBLE_MS)
+            }
         }
     }
+
+    /** A tap on the picture: waits, as it may be the first of a double one, which skips. */
+    private val pausing = Runnable { pausedAt = SystemClock.uptimeMillis(); tell(Page.TOGGLE) }
+    private var pausedAt = 0L
 
     private fun press(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
@@ -529,5 +716,19 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
             (stack.parent as View).dispatchTouchEvent(this)
             recycle()
         }
+    }
+
+    // ---- the phone's trackpad
+
+    fun padTap() {
+        touched()
+        if (menu.shown) return menu.leave()
+        tapped = SystemClock.uptimeMillis()
+        pointer.tap()
+    }
+
+    private companion object {
+        const val DOUBLE_MS = 280L
+        const val START_MS = 20_000L
     }
 }
