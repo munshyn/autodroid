@@ -78,9 +78,9 @@
       draw(button, id)
     }
   }
-  // Only after the page changed, at most once a second, and when it has time.
+  // Only after the page changed, at most once a second, and when it has time; a busy page never says so, so not for long.
   let due = 0
-  const later = () => { due ||= setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { due = 0; if (!document.hidden) scan() }), 700) }
+  const later = () => { due ||= setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { due = 0; if (!document.hidden) scan() }, { timeout: 1000 }), 700) }
   const watch = () => { new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); later() }
   document.documentElement ? watch() : document.addEventListener('DOMContentLoaded', watch)
   document.addEventListener('visibilitychange', later)

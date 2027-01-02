@@ -51,6 +51,8 @@
     <string name="background_about">Music keeps playing while you use other apps. Videos pause until Autodroid is full screen.</string>
     <string name="captions">Captions</string>
     <string name="captions_about">Always show captions</string>
+    <string name="fps60">60 fps videos</string>
+    <string name="fps60_about">Smoother at 720p and higher. If your videos stutter a lot, try turning this off</string>
     <string name="resume">Continue watching</string>
     <string name="resume_about">The next drive starts where you left off. If off, it starts with the start page.</string>
     <string name="lrclib">Find synced lyrics (LRCLIB)</string>

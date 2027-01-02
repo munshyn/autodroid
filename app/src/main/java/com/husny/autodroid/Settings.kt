@@ -51,6 +51,7 @@ internal object Settings {
         Switch("autoplay", R.string.autoplay, R.string.autoplay_about),
         Switch("background", R.string.background, R.string.background_about),
         Switch("captions", R.string.captions, R.string.captions_about, default = false),
+        Switch("fps60", R.string.fps60, R.string.fps60_about),
         Switch("resumeOnReconnect", R.string.resume, R.string.resume_about, default = false),
         Switch("lyricsLrclib", R.string.lrclib, R.string.lrclib_about),
         Switch("wifiOnly", R.string.wifi_only, R.string.wifi_only_about, default = false),
@@ -63,7 +64,7 @@ internal object Settings {
     class Group(val title: Int, val icon: Int, val keys: List<String>)
 
     val GROUPS = listOf(
-        Group(R.string.youtube, R.drawable.ic_play_arrow, listOf("quality", "speed", "aspect", "captions", "home", "fullscreen", "autoplay", "sponsorBlock")),
+        Group(R.string.youtube, R.drawable.ic_play_arrow, listOf("quality", "fps60", "speed", "aspect", "captions", "home", "fullscreen", "autoplay", "sponsorBlock")),
         Group(R.string.youtube_music, R.drawable.ic_headphones, listOf("songs", "musicHome", "lyricsLrclib", "background")),
         Group(R.string.downloads, R.drawable.ic_download, listOf("wifiOnly")),
         Group(R.string.general, R.drawable.ic_smartphone, listOf("skipAds", "resumeOnReconnect", "audioWhileMoving", "textZoom")),
@@ -72,6 +73,7 @@ internal object Settings {
     /** The icon of a setting, or of what its row does. */
     fun icon(key: String) = when (key) {
         "quality" -> R.drawable.ic_high_quality
+        "fps60" -> R.drawable.ic_60fps
         "speed" -> R.drawable.ic_speed
         "aspect" -> R.drawable.ic_aspect_ratio
         "captions" -> R.drawable.ic_closed_caption
@@ -113,13 +115,13 @@ internal object Settings {
 
     /** What the car's page needs to know, for page scripts (`options` in assets). [behind]: it plays with no screen, so always in the background. */
     fun forPage(s: SharedPreferences, behind: Boolean = false): String = JSONObject().apply {
-        for (key in listOf("skipAds", "fullscreen", "autoplay", "captions")) put(key, on(s, key))
+        for (key in listOf("skipAds", "fullscreen", "autoplay", "captions", "fps60")) put(key, on(s, key))
         put("background", behind || on(s, "background"))
         for (c in listOf(QUALITY, SPEED, ASPECT)) put(c.key, pick(s, c))
         put(SONGS.key, if (behind) SONGS.default else pick(s, SONGS))
     }.toString()
 
-    val FOR_PAGE = setOf("skipAds", "fullscreen", "autoplay", "captions", "background", "quality", "speed", "aspect", "songs")
+    val FOR_PAGE = setOf("skipAds", "fullscreen", "autoplay", "captions", "fps60", "background", "quality", "speed", "aspect", "songs")
 
     // The searches made in the car, latest first, one per line.
     private const val SEARCHES = "recentSearches"

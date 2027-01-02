@@ -9,7 +9,12 @@
   }
   dress()
   document.addEventListener('DOMContentLoaded', dress)
-  document.addEventListener('play', e => e.target.pause?.(), true)
+  let sent = '', pressed = 0
+  document.addEventListener('play', e => {
+    e.target.pause?.()
+    // A play button for what the page has loaded already: there is no new song to see, but somebody wants it.
+    if (Date.now() - pressed < 3000) { pressed = 0; sent = '' }
+  }, true)
 
   // The song of a list's row or of a cover, as the page's own data has it; none for an album, a playlist or an artist.
   const song = item => {
@@ -20,6 +25,7 @@
   // A finger's tap comes twice, as the page's own `tap` and, unless that is stopped, as a click.
   let last = 0
   const chosen = e => {
+    pressed = Date.now()
     const at = e.target, link = at.closest?.('a[href]')
     let url = link?.href.includes('watch?v=') ? link.href : ''
     if (!url) {
@@ -47,7 +53,6 @@
   }
 
   const videos = document.getElementsByTagName('video')
-  let sent = ''
   setInterval(() => {
     for (const v of videos) if (!v.paused) v.pause()
     free()
@@ -62,6 +67,6 @@
       if (dot.textContent.trim() === '•') for (let e = dot; e; e = e.nextElementSibling) e.classList.add('phone-off')
     }
     const id = document.getElementById('movie_player')?.getVideoData?.()?.video_id
-    if (id && id !== sent) { sent = id; remote.cast('https://music.youtube.com/watch?v=' + id) }
+    if (id && id !== sent) { sent = id; pressed = 0; remote.cast('https://music.youtube.com/watch?v=' + id) }
   }, 300)
 })()

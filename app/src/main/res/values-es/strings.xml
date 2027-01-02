@@ -33,6 +33,8 @@
     <string name="background_about">La música sigue mientras usas otras aplicaciones. Los vídeos se pausan hasta que Autodroid esté en pantalla completa.</string>
     <string name="captions">Subtítulos</string>
     <string name="captions_about">Mostrar siempre los subtítulos</string>
+    <string name="fps60">Vídeos a 60 fps</string>
+    <string name="fps60_about">Más fluidos a partir de 720p. Si tus vídeos van muy a tirones, prueba a desactivarlo</string>
     <string name="resume">Seguir viendo</string>
     <string name="resume_about">El próximo viaje empieza donde lo dejaste. Si está desactivado, con la página de inicio.</string>
     <string name="lrclib">Buscar letras sincronizadas (LRCLIB)</string>

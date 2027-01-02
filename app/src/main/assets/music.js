@@ -150,6 +150,7 @@
     const app = document.querySelector('ytmusic-app'), id = song.videoId
     if (!app || !player()) return false
     forget()
+    no.looks = 0
     clearTimeout(starting)
     const mine = picked = Date.now(), before = about(player()).video_id
     if (id && before === id) { player().playVideo?.(); openPlayer(); return true }
@@ -167,6 +168,7 @@
     const p = player(), state = p?.getPlayerState?.(), { video_id: id, title, author } = about(p)
     const on = state === 1 || state === 3 && !!was
     if (on !== was) { was = on; droid.playing(on) }
+    refusal(p, on)
     if (!id || !title) return
     // The page has the new one's id first, and its view a second later.
     if (moving && moving.from !== id && (moving.to !== id || showsVideo() === moving.video || Date.now() > moving.until)) {

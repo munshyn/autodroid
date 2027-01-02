@@ -341,7 +341,17 @@ internal class CarPage(private val ctx: CarContext, private val screen: CarScree
         @JavascriptInterface fun video(id: String) = main { hasVideo = id }
         @JavascriptInterface fun ready() = main { if (music) lists.ready() }
         @JavascriptInterface fun list(n: Int, json: String) = main { lists.answer(n, json) }
+        @JavascriptInterface fun refused(id: String, login: Boolean, reason: String) = main { refused(login, reason) }
         @JavascriptInterface fun noOther() = main { CarToast.makeText(ctx, R.string.no_version, CarToast.LENGTH_LONG).show() }
+    }
+
+    /** YouTube won't play it: nothing else on the screen says so. */
+    private fun refused(login: Boolean, reason: String) {
+        if (music) { chosen = null; ui.removeCallbacks(notThere); lyrics.fail() }
+        if (login && !YouTubeData.signedIn()) {
+            Account.wanted(settings)
+            screen.signIn(reason)
+        } else if (reason.isNotEmpty()) CarToast.makeText(ctx, reason, CarToast.LENGTH_LONG).show()
     }
 
     private var tapped = 0L

@@ -13,6 +13,6 @@ class BridgeTest {
         val car = of("CarPage")
         val behind = of("CardPlayer")
         assertEquals(behind, car.filterKeys(behind::containsKey))
-        assertEquals(emptyList<String>(), listOf("options", "playing", "song", "words", "view", "noOther", "ready", "list") - behind.keys)
+        assertEquals(emptyList<String>(), listOf("options", "playing", "song", "words", "view", "noOther", "ready", "list", "refused") - behind.keys)
     }
 }

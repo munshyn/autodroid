@@ -135,8 +135,8 @@ internal class GesturesScreen(ctx: CarContext) : ListScreen(ctx) {
 }
 
 /** Instead of Google's form, which can't be filled in here. */
-internal class SignInScreen(ctx: CarContext) : Screen(ctx) {
-    override fun onGetTemplate(): MessageTemplate = MessageTemplate.Builder(carContext.getString(R.string.sign_in_car_how)).setTitle(carContext.getString(R.string.sign_in_car))
+internal class SignInScreen(ctx: CarContext, private val why: String = "") : Screen(ctx) {
+    override fun onGetTemplate(): MessageTemplate = MessageTemplate.Builder(carContext.getString(R.string.sign_in_car_how)).setTitle(why.ifEmpty { carContext.getString(R.string.sign_in_car) })
         .setIcon(carContext.glyph(R.drawable.ic_smartphone))
         .addAction(Action.Builder().setTitle(carContext.getString(android.R.string.ok)).setOnClickListener { screenManager.pop() }.build()).build()
 }

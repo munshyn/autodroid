@@ -33,6 +33,8 @@
     <string name="background_about">Musik tetap diputar saat Anda memakai aplikasi lain. Video dijeda sampai Autodroid layar penuh.</string>
     <string name="captions">Teks</string>
     <string name="captions_about">Selalu tampilkan teks</string>
+    <string name="fps60">Video 60 fps</string>
+    <string name="fps60_about">Lebih mulus pada 720p ke atas. Jika video sering tersendat, coba nonaktifkan ini</string>
     <string name="resume">Lanjutkan menonton</string>
     <string name="resume_about">Perjalanan berikutnya dimulai dari posisi terakhir. Jika nonaktif, dimulai dari halaman awal.</string>
     <string name="lrclib">Cari lirik tersinkron (LRCLIB)</string>

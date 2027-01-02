@@ -1,6 +1,6 @@
 // What the car's scripts for YouTube (youtube.js) and YouTube Music (music.js) share: the app's settings, reports that
 // go out only when they say something new, and the player's buttons. The app is `droid`, its handle on the page `__car`.
-const options = { background: true, skipAds: true, fullscreen: true, autoplay: true, captions: false, quality: 'medium', speed: '1', aspect: 'cover', songs: 'song' }
+const options = { background: true, skipAds: true, fullscreen: true, autoplay: true, captions: false, fps60: true, quality: 'medium', speed: '1', aspect: 'cover', songs: 'song' }
 try { Object.assign(options, JSON.parse(droid.options())) } catch {}
 
 const player = () => document.getElementById('movie_player')
@@ -14,6 +14,16 @@ const tell = (what, ...news) => {
   if (said[what] === key) return
   said[what] = key
   droid[what](...news)
+}
+
+// What YouTube won't play, as it does to strangers (an age limit, its check for robots), only stays still in the car: the app hears why.
+// After four looks, as the answer may still be that for the video before. `no.looks = 0` has it told again.
+const no = { id: '', looks: 0 }
+const refusal = (p, on) => {
+  const { status, reason } = p?.getPlayerResponse?.()?.playabilityStatus || {}, id = about(p).video_id || ''
+  const now = !on && status && status !== 'OK' && status !== 'LIVE_STREAM_OFFLINE' ? id : ''
+  if (now !== no.id) Object.assign(no, { id: now, looks: 0 })
+  if (now && ++no.looks === 4) droid.refused(id, status === 'LOGIN_REQUIRED', reason || '')
 }
 
 // The page believes that somebody looks at it, or YouTube pauses when another app comes to the front.

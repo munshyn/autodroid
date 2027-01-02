@@ -33,6 +33,8 @@
     <string name="background_about">Musik läuft weiter, während du andere Apps verwendest. Videos pausieren, bis Autodroid im Vollbild ist.</string>
     <string name="captions">Untertitel</string>
     <string name="captions_about">Untertitel immer anzeigen</string>
+    <string name="fps60">Videos mit 60 fps</string>
+    <string name="fps60_about">Flüssiger ab 720p. Wenn deine Videos stark ruckeln, schalte dies aus</string>
     <string name="resume">Weiterschauen</string>
     <string name="resume_about">Die nächste Fahrt beginnt, wo du aufgehört hast. Wenn aus, mit der Startseite.</string>
     <string name="lrclib">Synchronisierte Songtexte suchen (LRCLIB)</string>

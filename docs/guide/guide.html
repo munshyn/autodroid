@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Autodroid user guide</title>
+<style>
+@page{size:A4;margin:15mm 15mm 16mm}
+*{box-sizing:border-box}body{font:11.5pt/1.5 Roboto,"Segoe UI",sans-serif;color:#15191b;margin:0 auto;max-width:180mm}
+h1{font-size:32pt;line-height:1.1;margin:0 0 3mm}h2{font-size:20pt;line-height:1.2;margin:0 0 3mm;break-after:avoid}h3{font-size:13pt;margin:6mm 0 1.5mm;break-after:avoid}
+p{margin:0 0 3mm}section{break-before:page}section.on{break-before:auto;margin-top:10mm}
+img{display:block;width:100%;border-radius:3mm}figure{margin:3mm 0 4mm;break-inside:avoid}figcaption{font-size:9.5pt;color:#555f64;margin-top:1.5mm}
+ol,ul{margin:0 0 3mm;padding-left:6mm}li{margin-bottom:1.2mm}
+.two,.three{display:grid;gap:5mm;grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr)}.side{display:grid;grid-template-columns:1fr 56mm;gap:8mm;align-items:start;break-inside:avoid;margin-bottom:5mm}.side figure{margin:0}
+.pins{position:relative}.pins b{position:absolute;width:7mm;height:7mm;margin:-3.5mm;border-radius:50%;background:#ffd400;color:#000;font-size:11pt;line-height:7mm;text-align:center}
+table{border-collapse:collapse;width:100%;margin:2mm 0 4mm}td,th{text-align:left;vertical-align:top;padding:2mm 3mm 2mm 0;border-bottom:.3mm solid #d5dadc}tr{break-inside:avoid}
+td:first-child{width:38%;font-weight:600}.n td:first-child{width:9mm}.n td:nth-child(2){width:34mm;font-weight:600}.note{background:#fff4c2;border-radius:2mm;padding:3mm 4mm;break-inside:avoid}a{color:#0b57a4}
+</style>
+<h1>Autodroid user guide</h1>
+<p>Autodroid puts YouTube, YouTube Music with lyrics, and other websites on your car's Android Auto screen. Your phone becomes the remote.</p>
+<p class="note"><b>Videos are for passengers, or for when you are parked.</b> The driver keeps their eyes on the road.</p>
+<figure class="pins"><img src="img/car-buttons.jpg" alt=""><b style="left:66%;top:22%">1</b><b style="left:75.5%;top:22%">2</b><b style="left:85%;top:22%">3</b><b style="left:94.5%;top:22%">4</b><b style="left:37.2%;top:80%">5</b><b style="left:94.5%;top:80%">6</b><figcaption>A video on the car screen. The next page explains each number.</figcaption></figure>
+<h3>The first time</h3>
+<ol><li>Install Autodroid with KingInstaller. Opening the APK the normal way isn't enough. The steps are at <a href="https://github.com/munshyn/autodroid#installing">github.com/munshyn/autodroid</a>.</li>
+<li>On the phone, open Android Auto's settings, then <b>Customise launcher</b>, and tick <b>Autodroid</b>.</li>
+<li>Connect to the car and open <b>Autodroid</b> from the car's app list.</li></ol>
+
+<section><h2>The floating buttons in the car</h2>
+<p>The round buttons at the top right belong to Android Auto. They fade away by themselves so that they don't cover the video. <b>Tap the screen once to bring them back.</b></p>
+<table class="n"><tr><td>1<td>Home<td>Opens the list of pages: Home, Subscriptions, History and Playlists. In YouTube Music: Home, Explore and Library.
+<tr><td>2<td>Search<td>Opens the car's keyboard, with your last searches under it.
+<tr><td>3<td>Player options<td>Quality, speed, captions and download. Only there while a video is open.
+<tr><td>4<td>More<td>Switch between YouTube and YouTube Music, open your downloads or the settings.
+<tr><td>5<td>Autodroid<td>Brings you back to Autodroid from another app.
+<tr><td>6<td>Split screen<td>Puts Google Maps on the screen with a small card for what is playing.</table>
+<p>A small arrow beside an icon means that the button opens a list:</p>
+<div class="two"><figure><img src="img/menu-home-yt.jpg" alt=""><figcaption>1. Home</figcaption></figure><figure><img src="img/menu-player.jpg" alt=""><figcaption>3. Player options</figcaption></figure>
+<figure><img src="img/menu-more.jpg" alt=""><figcaption>4. More</figcaption></figure><div><h3 style="margin-top:2mm">In a song</h3><p>Button 3 switches between the song with its lyrics and its video:</p><figure><img src="img/car-music-buttons.jpg" alt=""></figure></div></div>
+<h3>On a website</h3><p>The buttons are Back, Home and More. Play or pause joins them when the page has a video.</p></section>
+
+<section><h2>Watching YouTube</h2>
+<p>Tap a video in the car, or on your phone. It fills the car screen. Then use your finger on the video:</p>
+<figure><img src="img/car-gestures.jpg" alt=""></figure>
+<table><tr><td>Tap<td>Shows the title and the progress bar. Tap again to pause or play.<tr><td>Double-tap left or right<td>10 seconds back or forward.<tr><td>Drag sideways<td>Winds through the video.</table>
+<p>Videos play in full screen only. They pause when you open the split screen or another app, and go on when you return.</p>
+<h2 style="margin-top:9mm">Listening to YouTube Music</h2>
+<div class="two"><figure><img src="img/car-lists.jpg" alt=""><figcaption>Tap a song to play it. Swipe up for more.</figcaption></figure><figure><img src="img/car-lyrics.jpg" alt=""><figcaption>The lyrics move along with the song.</figcaption></figure></div>
+<p>The arrow at the top left takes you back to the lists while the song plays on. Tap the round cover in the corner to return to the song.</p></section>
+
+<section><h2>With Google Maps</h2>
+<p>Press the split screen button at the bottom right of the car screen. Songs play on beside the map, and the card shows the line being sung. Videos pause.</p>
+<figure><img src="img/car-dock.jpg" alt=""><figcaption>The bottom bar. The split screen button is on the far right; in the split screen it changes into the app list button.</figcaption></figure>
+<p>When Autodroid fills the screen, the next turn from Google Maps appears on top of it:</p><figure><img src="img/car-turn.jpg" alt=""></figure>
+<p>If the card shows YouTube Music instead of Autodroid, untick <b>YouTube Music</b> in Android Auto's <b>Customise launcher</b>.</p></section>
+
+<section><h2>The phone as the remote</h2>
+<div class="side"><div><h3 style="margin-top:0">Signing in is optional</h3><p>You can search and play without an account. Sign in to see your own subscriptions and playlists: tap <b>Sign in</b> above YouTube. The car then uses the same account.</p><p>YouTube sometimes refuses to play something without an account, for example when it has an age limit. The car then shows YouTube's reason and asks you to sign in on the phone (from version 3.4.3).</p></div><figure><img src="img/ph-signin.jpg" alt=""></figure></div>
+<div class="side"><div><h3 style="margin-top:0">Choosing what plays</h3><p>Tap a video under <b>YouTube</b>, or a song under <b>YouTube Music</b>. It plays <b>in the car</b>, not on the phone.</p><p>In any other app, use <b>Share</b> and choose <b>Autodroid</b>.</p><p>The arrow button beside a video downloads it for places without a signal.</p></div><figure><img src="img/ph-youtube.jpg" alt=""></figure></div></section>
+<section><div class="side"><div><h3 style="margin-top:0">"Kept for the car"</h3><p>You see this when Autodroid isn't open on the car screen yet. Your choice isn't lost: connect to the car and open Autodroid there, and it plays.</p></div><figure><img src="img/ph-wait.jpg" alt=""></figure></div>
+<div class="side"><div><h3 style="margin-top:0">The player</h3><p>A bar above the tabs shows what plays in the car. Tap it for the full player: pause, skip, wind, or switch between <b>Song</b> and <b>Video</b>.</p><p>The button at the top right has quality, speed and aspect ratio.</p></div><figure><img src="img/ph-player.jpg" alt=""></figure></div></section>
+
+<section><h2>Other websites</h2>
+<figure><img src="img/car-website.jpg" alt=""><figcaption>Vimeo on the car screen. The ring is the pointer that you move with the phone.</figcaption></figure>
+<div class="side"><div><ol><li>Open the <b>Websites</b> tab and type an address or words to search for.</li><li>With the car connected, the site opens on the car screen and the phone turns into a trackpad.</li><li>Tap the star to keep a site in your list.</li></ol>
+<table><tr><td>Slide<td>Moves the pointer<tr><td>Tap<td>Clicks<tr><td>Two fingers<td>Scrolls<tr><td>Hold, then slide<td>Drags</table>
+<p>To fill the screen, use the full screen button of the website's own player. Without the car, a site opens on the phone. Log in there and the car is logged in too.</p><p>Films with copy protection, such as Netflix, don't work.</p></div><figure><img src="img/ph-trackpad.jpg" alt=""></figure></div></section>
+
+<section><h2>Downloads and settings</h2>
+<div class="two" style="grid-template-columns:62mm 62mm;gap:12mm"><figure><img src="img/ph-downloads.jpg" alt=""><figcaption>The arrow at the top right of the phone app opens your downloads. In the car they are under More.</figcaption></figure><figure><img src="img/ph-settings-yt.jpg" alt=""><figcaption>The gear opens the settings. The car has the same ones under More.</figcaption></figure></div>
+<p><b>Do videos stutter, or does the phone get warm?</b> Choose a lower <b>Video quality</b> first. At 720p and higher, turning off <b>60 fps videos</b> can help too.</p></section>
+
+<section><h2>When something doesn't work</h2>
+<table><tr><td>I tap a song and hear nothing<td>It plays in the car, not on the phone. Look for "Kept for the car", then open Autodroid on the car screen.
+<tr><td>"Couldn't play this song"<td>If the car asks you to sign in, do that on the phone. Otherwise try another song or check the signal.
+<tr><td>YouTube's start page is empty<td>That is normal without an account. Search for something, or sign in.
+<tr><td>The round buttons are gone<td>Tap the screen once.
+<tr><td>A video stops beside Google Maps<td>That is on purpose. Videos play in full screen only; songs play on.
+<tr><td>Autodroid isn't in the car<td>Tick it in Android Auto's Customise launcher. If it isn't listed there, install it again with KingInstaller and reconnect.
+<tr><td>Black screen<td>Disconnect, force-stop Android Auto on the phone, and connect again.
+<tr><td>A new version is out<td>Install it with KingInstaller too. Don't uninstall the old one, and you stay signed in.</table>
+<p style="font-size:9.5pt;color:#555f64">All pictures are real screens of the app. Some car pictures come from a test screen that leaves out Android Auto's own bar and round buttons. Yours may look slightly different, depending on the car.</p></section>

@@ -33,6 +33,8 @@
     <string name="background_about">Музыка продолжает играть, пока вы используете другие приложения. Видео на паузе, пока Autodroid не на весь экран.</string>
     <string name="captions">Субтитры</string>
     <string name="captions_about">Всегда показывать субтитры</string>
+    <string name="fps60">Видео 60 кадров/с</string>
+    <string name="fps60_about">Плавнее при 720p и выше. Если видео сильно подтормаживает, попробуйте отключить</string>
     <string name="resume">Продолжить просмотр</string>
     <string name="resume_about">Следующая поездка начнётся с места остановки. Если выключено, со стартовой страницы.</string>
     <string name="lrclib">Искать синхронизированные тексты (LRCLIB)</string>

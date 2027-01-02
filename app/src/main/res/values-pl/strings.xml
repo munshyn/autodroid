@@ -33,6 +33,8 @@
     <string name="background_about">Muzyka gra dalej, gdy używasz innych aplikacji. Filmy są wstrzymane, dopóki Autodroid nie jest na pełnym ekranie.</string>
     <string name="captions">Napisy</string>
     <string name="captions_about">Zawsze pokazuj napisy</string>
+    <string name="fps60">Filmy 60 kl./s</string>
+    <string name="fps60_about">Płynniejsze od 720p wzwyż. Jeśli filmy mocno się zacinają, spróbuj to wyłączyć</string>
     <string name="resume">Oglądaj dalej</string>
     <string name="resume_about">Następna jazda zacznie się tam, gdzie przerwano. Gdy wyłączone, od strony startowej.</string>
     <string name="lrclib">Szukaj zsynchronizowanych tekstów (LRCLIB)</string>

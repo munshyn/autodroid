@@ -332,5 +332,6 @@ class CarScreen(ctx: CarContext) : Screen(ctx), SurfaceCallback, CarPlayer {
     }
 
     internal fun downloads() = screenManager.push(DownloadsScreen(carContext, ::go))
-    internal fun signIn() { if (screenManager.top !is SignInScreen) screenManager.push(SignInScreen(carContext)) }
+    /** [why]: YouTube's own words, if it is YouTube that wants it. */
+    internal fun signIn(why: String = "") { if (screenManager.top !is SignInScreen) screenManager.push(SignInScreen(carContext, why)) }
 }

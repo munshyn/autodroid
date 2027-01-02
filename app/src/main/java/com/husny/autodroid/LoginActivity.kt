@@ -34,6 +34,8 @@ internal object Account {
     }
 
     fun invite(s: SharedPreferences, signedIn: Boolean) = !signedIn && !s.getBoolean("bannerClosed", false)
+    /** The car needs it for what somebody chose there: the invitation is back, as the car speaks of it. */
+    fun wanted(s: SharedPreferences) = s.edit().putBoolean("bannerClosed", false).apply()
     fun close(s: SharedPreferences) = s.edit().putBoolean("bannerClosed", true).apply()
 }
 
@@ -180,6 +182,7 @@ class LoginActivity : Activity() {
         status.show(getString(if (p.carOpen || Car.connected == true) R.string.car_on else R.string.car_off))
         warning.show(!p.carOpen && Install.wrong(this))
         mini.show(p)
+        showInvite()
         // An open website has its button for the car there, until the car has that page.
         if (if (onWeb) websites.covers(p) else site.signingIn) mini.view.visibility = View.GONE
     }
@@ -219,7 +222,12 @@ class LoginActivity : Activity() {
             Car.screen?.reload()
             sites.forEach { if (onWeb || it !== site) it.again() }
         }
-        invite.visibility = if (!onWeb && Account.invite(s, signedIn)) View.VISIBLE else View.GONE
+        showInvite()
+    }
+
+    private fun showInvite() {
+        val s = Settings.store(this)
+        invite.visibility = if (!onWeb && Account.invite(s, s.getBoolean("signedIn", false))) View.VISIBLE else View.GONE
     }
 
     /** New versions, and an install that the car won't show, come as notifications. Asked for once. */

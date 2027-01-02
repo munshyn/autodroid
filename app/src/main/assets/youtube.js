@@ -10,6 +10,24 @@
   const steps = () => [...document.querySelectorAll('.player-middle-controls-prev-next-button')]
   const leads = button => !!button && !button.classList.contains('icon-disable')
 
+  // 60 pictures a second are twice the work, and a car shows about half of them: YouTube hears that this phone can't, unless the setting
+  // wants them or the video has nothing else. It asks once per page, so a change needs the page again.
+  const fps60 = options.fps60, fast = fps60 || window.sessionStorage?.car60 === asked()
+  if (!fast) {
+    const { isTypeSupported } = MediaSource, media = navigator.mediaCapabilities, ask = media?.decodingInfo
+    MediaSource.isTypeSupported = type => !(/framerate=(\d+)/.exec(type)?.[1] > 30) && isTypeSupported.call(MediaSource, type)
+    if (ask) media.decodingInfo = what => ask.call(media, what).then(can => what.video?.framerate > 30 ? { ...can, supported: false, smooth: false, powerEfficient: false } : can)
+  }
+  const only60 = p => {
+    const rates = (p.getPlayerResponse?.()?.streamingData?.adaptiveFormats || []).filter(f => f.mimeType?.startsWith('video/')).map(f => f.fps)
+    return rates.length > 0 && rates.every(fps => fps > 30)
+  }
+  const again = (p, ad) => {
+    const to = new URL(location.href)
+    if (p && !ad && onWatch() && !about(p).isLive) to.searchParams.set('t', Math.floor(p.getCurrentTime()) + 's')
+    location.replace(to.href)
+  }
+
   const quality = p => p?.setPlaybackQualityRange?.(options.quality, options.quality)
   let speedSet = 0
   const speed = p => { speedSet = Date.now(); p?.setPlaybackRate?.(+options.speed) }
@@ -80,7 +98,9 @@
     const html = root().classList
     html.toggle('car-watch', watch && options.fullscreen)
     html.toggle('car-noads', options.skipAds)
+    if (fps60 !== options.fps60 && (on || !watch)) return again(p, p?.classList.contains('ad-showing'))
     if (!p) return tell('around', false, false)
+    if (watch) refusal(p, on)
 
     // YouTube's own autoplay switch, where the page has one, follows the setting.
     const auto = document.querySelector('.ytwAutonavToggleButtonHost')
@@ -97,6 +117,7 @@
     // YouTube turns captions on by itself, after ads or a jump.
     else if (!options.captions && p.getOption?.('captions', 'track')?.languageCode) p.unloadModule('captions')
     if (!own) return
+    if (!fast && sessionStorage.car60 !== id && only60(p)) { sessionStorage.car60 = id; return again(p, ad) }
     // It also starts muted what nobody tapped here: undone for the first seconds, later it is somebody's wish.
     if (on && p.isMuted) {
       if (unmuteOf !== id) { unmuteOf = id; unmutes = 10 }

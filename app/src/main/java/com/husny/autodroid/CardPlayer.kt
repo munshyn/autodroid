@@ -104,6 +104,7 @@ internal object CardPlayer : CarPlayer {
 
         @JavascriptInterface fun view(open: Boolean, video: Boolean) {}
         @JavascriptInterface fun noOther() {}
+        @JavascriptInterface fun refused(id: String, login: Boolean, reason: String) {}
         @JavascriptInterface fun video(id: String) = main { hasVideo = id }
         @JavascriptInterface fun ready() {}
         @JavascriptInterface fun list(n: Int, json: String) {}
